@@ -11,6 +11,7 @@ import {
 } from "@/lib/osc";
 import { isTauriRuntime } from "@/lib/heart-rate";
 import { readingAtom, oscStatsAtom, statusAtom } from "@/state/heart-rate";
+import { fakeHrEnabledAtom } from "@/state/fake-hr";
 import {
   oscAddressesAtom,
   oscAverageWindowMsAtom,
@@ -45,6 +46,7 @@ export function useOscSender() {
   const reading = useAtomValue(readingAtom);
   const status = useAtomValue(statusAtom);
   const stats = useAtomValue(oscStatsAtom);
+  const demo = useAtomValue(fakeHrEnabledAtom);
 
   // BPM=0（未受信・BLE初期値）のときは前回の有効値を維持し、拍タイマーが停止するのを防ぐ。
   // 初期値0では beatIntervalMs が極大になり拍エフェクトが発火しなくなるため。
@@ -94,9 +96,10 @@ export function useOscSender() {
       stats,
       bounds,
       floatMode: settings.hrFloatMode,
+      demo,
     });
     return expandByAddressMap(values, addresses);
-  }, [enabled, reading, status, stats, bounds, settings.hrFloatMode, addresses]);
+  }, [enabled, reading, status, stats, bounds, settings.hrFloatMode, addresses, demo]);
 
   useEffect(() => {
     if (!enabled || !isTauriRuntime()) return;

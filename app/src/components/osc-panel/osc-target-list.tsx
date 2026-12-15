@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Plus, Send, X } from "lucide-react";
-import { Badge, Button, Input, Text } from "@fluentui/react-components";
-import { Section } from "@/components/section/section";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { SectionHeading } from "./section-heading";
 
 export type OscTargetListProps = {
   /** 現在の送信先一覧（"IP:ポート" 形式）。 */
@@ -41,21 +42,23 @@ export function OscTargetList({ targets, onAdd, onRemove }: OscTargetListProps) 
   };
 
   return (
-    <Section icon={Send} label="送信先" count={targets.length}>
+    <section className="grid gap-2">
+      <SectionHeading icon={Send} label="送信先" count={targets.length} />
       {targets.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           {targets.map((target) => (
             <div key={target} className="flex items-center gap-1.5">
-              <Badge appearance="tint" color="subtle" shape="rounded" size="medium">
-                <Text font="monospace">{target}</Text>
+              <Badge variant="secondary" className="font-mono text-xs">
+                {target}
               </Badge>
-              <Button
-                appearance="subtle"
-                size="small"
-                icon={<X className="size-3" aria-hidden="true" />}
-                aria-label={`${target} を削除`}
+              <button
+                type="button"
                 onClick={() => onRemove(target)}
-              />
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                aria-label={`${target} を削除`}
+              >
+                <X className="size-3" />
+              </button>
             </div>
           ))}
         </div>
@@ -64,29 +67,22 @@ export function OscTargetList({ targets, onAdd, onRemove }: OscTargetListProps) 
       )}
       <div className="flex gap-1.5">
         <Input
-          aria-label="送信先を追加"
           value={newTarget}
-          onChange={(_, data) => {
-            setNewTarget(data.value);
-            setError("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleAdd();
-          }}
+          onChange={(e) => { setNewTarget(e.target.value); setError(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
           placeholder="127.0.0.1:9000"
-          size="small"
-          className="min-w-0 grow"
+          className="h-8 text-xs"
         />
-        <Button
-          appearance="primary"
-          size="small"
-          icon={<Plus className="size-3" aria-hidden="true" />}
+        <button
+          type="button"
           onClick={handleAdd}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-3.5 py-1 text-xs font-bold text-primary-foreground hover:bg-primary/90"
         >
+          <Plus className="size-3" />
           追加
-        </Button>
+        </button>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
-    </Section>
+    </section>
   );
 }

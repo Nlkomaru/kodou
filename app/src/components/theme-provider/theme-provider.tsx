@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
-import { FluentProvider } from "@fluentui/react-components";
 import { useAtomValue } from "jotai";
-import { kodouThemes, type ThemePreference, type ThemeScheme } from "@/lib/theme";
+import type { ThemePreference, ThemeScheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 import { resolvedThemeSchemeAtom, systemThemeSchemeAtom } from "@/state/theme";
 
 // 入れ子のプレビューでは、内側のテーマが文書全体の配色を上書きしないようにする。
@@ -26,15 +26,18 @@ export function ThemeProvider({ children, preference }: ThemeProviderProps) {
   const scheme = useResolvedThemeScheme(preference);
   const nested = useContext(ThemeProviderContext);
 
-  // 文書全体は最上位のテーマだけが更新する。部品とポータルの配色はテーマトークンで解決する。
+  // 文書全体は最上位のテーマだけが更新する。入れ子ではラッパーの .dark クラスで解決する。
   useEffect(() => {
     if (nested) return;
     const root = document.documentElement;
+    const hadDark = root.classList.contains("dark");
     const previousScheme = root.style.colorScheme;
     const previousMarker = root.dataset.colorScheme;
+    root.classList.toggle("dark", scheme === "dark");
     root.style.colorScheme = scheme;
     root.dataset.colorScheme = scheme;
     return () => {
+      root.classList.toggle("dark", hadDark);
       root.style.colorScheme = previousScheme;
       if (previousMarker === undefined) delete root.dataset.colorScheme;
       else root.dataset.colorScheme = previousMarker;
@@ -43,9 +46,17 @@ export function ThemeProvider({ children, preference }: ThemeProviderProps) {
 
   return (
     <ThemeProviderContext.Provider value={true}>
-      <FluentProvider theme={kodouThemes[scheme]} className="kodou-theme-root">
+      <div
+        className={cn(
+          "kodou-theme-root bg-background text-foreground",
+          !nested && "min-h-screen",
+          scheme === "dark" && "dark",
+        )}
+        data-color-scheme={scheme}
+        style={{ colorScheme: scheme }}
+      >
         {children}
-      </FluentProvider>
+      </div>
     </ThemeProviderContext.Provider>
   );
 }

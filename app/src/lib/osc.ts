@@ -17,7 +17,8 @@ export type OscParamKey =
   | "rrInterval"
   | "rrTwitchUp"
   | "rrTwitchDown"
-  | "activity";
+  | "activity"
+  | "demo";
 
 export type OscParamMeta = {
   key: OscParamKey;
@@ -44,6 +45,7 @@ export const OSC_PARAM_META: OscParamMeta[] = [
   { key: "rrTwitchUp", label: "RRTwitchUp", type: "Bool", note: "RR間隔増加検出" },
   { key: "rrTwitchDown", label: "RRTwitchDown", type: "Bool", note: "RR間隔減少検出" },
   { key: "activity", label: "Activity", type: "Int", note: "アクティビティ番号" },
+  { key: "demo", label: "Demo", type: "Bool", note: "デモモード動作中 true" },
 ];
 
 // config.conf の compatibility セクション。パラメータ名 → 送信先アドレスの配列。
@@ -121,6 +123,7 @@ export type OscSenderInput = {
   stats: HeartRateStats;
   bounds: { min: number; max: number };
   floatMode: "signed" | "unsigned";
+  demo?: boolean;
 };
 
 // パラメータキーに設定されたアドレスへ値を展開する。
@@ -164,6 +167,7 @@ export function buildStaticOscValues(input: OscSenderInput): OscParamValue[] {
     { key: "connecting", arg: { kind: "Bool", value: isConnecting } },
     { key: "battery", arg: { kind: "Int", value: battery } },
     { key: "batteryFloat", arg: { kind: "Float", value: clamp01(battery / 100) } },
+    { key: "demo", arg: { kind: "Bool", value: Boolean(input.demo) } },
   ];
 
   // BPM依存パラメータは心拍未受信時には送らない。

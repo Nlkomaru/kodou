@@ -15,6 +15,11 @@ export type HeartRateReading = {
   batteryPercent: number | null;
 };
 
+// 履歴リプレイ用に記録ファイルから読み出した1件分のサンプル。
+export type RecordedHeartRateSample = HeartRateReading & {
+  timestampMs: number;
+};
+
 export type HeartRateStatusEvent = {
   state:
     | "scanning"

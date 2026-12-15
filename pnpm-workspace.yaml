@@ -2,9 +2,8 @@ packages:
   - app
   - docs
 
-# Fluent UI/keyborg のプロトタイプ参照と Storybook の focus フックを両立する。
-patchedDependencies:
-  storybook@10.5.0: patches/storybook@10.5.0.patch
+overrides:
+  "@next/env": "npm:@varlock/nextjs-integration@2.0.1"
 
 allowBuilds:
   esbuild: true

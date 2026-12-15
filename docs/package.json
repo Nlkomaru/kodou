@@ -48,7 +48,9 @@
         "@types/node": "^25.0.3",
         "@types/react": "^19.2.7",
         "@types/react-dom": "^19.2.3",
-        "typescript": "^5.9.3"
+        "@varlock/nextjs-integration": "2.0.1",
+        "typescript": "^5.9.3",
+        "varlock": "1.26.0"
     },
     "license": "CC0-1.0",
     "engines": {

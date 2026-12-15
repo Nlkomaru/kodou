@@ -33,6 +33,10 @@ lerna-debug.log*
 # Environment
 .env
 .env.*
+!.env.schema
+
+# Test data (local recordings)
+/data/
 
 # OS and editor files
 .DS_Store

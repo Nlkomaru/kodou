@@ -1,10 +1,23 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { invoke } from "@tauri-apps/api/core";
-import { Divider } from "@fluentui/react-components";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { isTauriRuntime } from "@/lib/heart-rate";
+import type { RecordingFile } from "@/lib/heart-rate-types";
 import type { AppConfig, OscParamKey, OscSettings } from "@/lib/osc";
+import {
+  fakeHrConfigAtom,
+  fakeHrEnabledAtom,
+  fakeHrModeAtom,
+  replayErrorAtom,
+  replayProgressAtom,
+  replayTargetAtom,
+} from "@/state/fake-hr";
 import { oscAddressesAtom, oscConfigAtom, oscEnabledAtom, oscSettingsAtom, oscTargetsAtom } from "@/state/osc";
-import { Section } from "@/components/section/section";
+import { DemoModePanel } from "./demo-mode-panel";
 import { OscEnableToggle } from "./osc-enable-toggle";
 import { OscFloatModeSelect } from "./osc-float-mode-select";
 import { OscNumericSettings } from "./osc-numeric-settings";
@@ -30,6 +43,22 @@ export function OscPanel() {
   const settings = useAtomValue(oscSettingsAtom);
   const targets = useAtomValue(oscTargetsAtom);
   const addresses = useAtomValue(oscAddressesAtom);
+
+  const [demoEnabled, setDemoEnabled] = useAtom(fakeHrEnabledAtom);
+  const [demoMode, setDemoMode] = useAtom(fakeHrModeAtom);
+  const [demoConfig, setDemoConfig] = useAtom(fakeHrConfigAtom);
+  const [replayTarget, setReplayTarget] = useAtom(replayTargetAtom);
+  const replayProgress = useAtomValue(replayProgressAtom);
+  const replayError = useAtomValue(replayErrorAtom);
+  const [recordings, setRecordings] = useState<RecordingFile[]>([]);
+  const demoToggleId = useId();
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    invoke<RecordingFile[]>("list_recordings")
+      .then(setRecordings)
+      .catch(() => undefined);
+  }, []);
 
   // 500ms デバウンスで backend へ保存
   const saveTimerRef = useRef<number>(0);
@@ -73,32 +102,62 @@ export function OscPanel() {
   };
 
   return (
-    <Section
-      level={1}
-      label="OSC送信"
-      description="VRChatのAvatar Parameter OSCへ心拍データを送ります"
-      action={<OscEnableToggle checked={enabled} onCheckedChange={setEnabled} />}
-    >
-      {/* 設定のまとまり同士は、枠ではなく区切り線と余白で分ける。 */}
-      <div className="flex flex-col gap-6">
+    <Card className="shadow-none">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">OSC送信</CardTitle>
+            <CardDescription className="mt-1">VRChatのAvatar Parameter OSCへ心拍データを送ります</CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch
+                id={demoToggleId}
+                checked={demoEnabled}
+                onCheckedChange={setDemoEnabled}
+              />
+              <Label htmlFor={demoToggleId} className="cursor-pointer whitespace-nowrap text-xs font-medium">
+                デモモード
+              </Label>
+            </div>
+            <OscEnableToggle checked={enabled} onCheckedChange={setEnabled} />
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <DemoModePanel
+          enabled={demoEnabled}
+          mode={demoMode}
+          config={demoConfig}
+          recordings={recordings}
+          selectedReplayPath={replayTarget?.path ?? null}
+          progress={replayProgress}
+          error={replayError}
+          onModeChange={setDemoMode}
+          onConfigChange={(patch) => setDemoConfig((prev) => ({ ...prev, ...patch }))}
+          onSelectReplay={(recording) => setReplayTarget({ path: recording.path, name: recording.name })}
+        />
+
+        <Separator />
+
         <OscTargetList
           targets={targets}
           onAdd={(target) => patchOsc({ targets: [...targets, target] })}
           onRemove={(target) => patchOsc({ targets: targets.filter((t) => t !== target) })}
         />
 
-        <Divider />
+        <Separator />
 
         <OscNumericSettings settings={settings} onChange={handleSettingChange} />
 
-        <Divider />
+        <Separator />
 
         <OscFloatModeSelect
           value={settings.hrFloatMode}
           onChange={(mode) => patchOsc({ hrFloatMode: mode })}
         />
 
-        <Divider />
+        <Separator />
 
         <OscParamAddressList
           addresses={addresses}
@@ -107,7 +166,7 @@ export function OscPanel() {
             patchAddresses(key, (addresses[key] ?? []).filter((a) => a !== address))
           }
         />
-      </div>
-    </Section>
+      </CardContent>
+    </Card>
   );
 }

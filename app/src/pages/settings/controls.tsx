@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Bluetooth, Radio, Square } from "lucide-react";
-import { Button } from "@fluentui/react-components";
+import { Button } from "@/components/ui/button";
 import { isTauriRuntime } from "@/lib/heart-rate";
 import { saveLastDevice } from "@/lib/last-device";
 import { saveMonitorStopped } from "@/lib/startup";
 import type { HeartRateDevice } from "@/lib/heart-rate-types";
+import { fakeHrEnabledAtom } from "@/state/fake-hr";
 import {
   clearReadingAtom,
   errorAtom,
@@ -25,6 +26,7 @@ export function Controls() {
   const setIsScanning = useSetAtom(isScanningAtom);
   const setStatus = useSetAtom(statusAtom);
   const clearReading = useSetAtom(clearReadingAtom);
+  const [fakeHrEnabled, setFakeHrEnabled] = useAtom(fakeHrEnabledAtom);
 
   async function scanDevices() {
     if (!isTauriRuntime()) {
@@ -32,6 +34,9 @@ export function Controls() {
       return;
     }
 
+    if (fakeHrEnabled) {
+      setFakeHrEnabled(false);
+    }
     setError("");
     setIsScanning(true);
     setStatus({
@@ -72,6 +77,9 @@ export function Controls() {
       return;
     }
 
+    if (fakeHrEnabled) {
+      setFakeHrEnabled(false);
+    }
     setError("");
     clearReading();
 
@@ -114,30 +122,28 @@ export function Controls() {
   return (
     <div className="flex flex-wrap gap-2">
       <Button
-        appearance="primary"
-        size="large"
-        icon={<Radio className="size-4" aria-hidden="true" />}
+        type="button"
         onClick={scanDevices}
         disabled={status.state === "scanning" || status.state === "connecting"}
       >
+        <Radio className="size-4" aria-hidden="true" />
         {status.state === "scanning" ? "検索中..." : "スキャン"}
       </Button>
       <Button
-        appearance="primary"
-        size="large"
-        icon={<Bluetooth className="size-4" aria-hidden="true" />}
+        type="button"
         onClick={startMonitor}
         disabled={!selectedDeviceId || status.state === "connecting" || status.state === "scanning"}
       >
+        <Bluetooth className="size-4" aria-hidden="true" />
         {status.state === "connecting" ? "接続中..." : status.state === "connected" ? "再接続" : "接続"}
       </Button>
       <Button
-        appearance="secondary"
-        size="large"
-        icon={<Square className="size-4" aria-hidden="true" />}
+        type="button"
+        variant="secondary"
         onClick={stopMonitor}
         disabled={!selectedDeviceId}
       >
+        <Square className="size-4" aria-hidden="true" />
         停止
       </Button>
     </div>

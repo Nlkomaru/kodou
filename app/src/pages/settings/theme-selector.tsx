@@ -1,6 +1,6 @@
-import { Radio, RadioGroup } from "@fluentui/react-components";
 import { useAtom } from "jotai";
-import { isThemePreference, type ThemePreference } from "@/lib/theme";
+import { Button } from "@/components/ui/button";
+import { type ThemePreference } from "@/lib/theme";
 import { themePreferenceAtom } from "@/state/theme";
 
 // 表示名はこの設定UIのために日本語で統一する。
@@ -13,18 +13,27 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 export function ThemeSelector() {
   const [preference, setPreference] = useAtom(themePreferenceAtom);
 
-  // 見出しは Section 側が持つため、Field のラベルは出さず RadioGroup に名前だけ渡す。
   return (
-    <RadioGroup
-      aria-label="テーマ"
-      value={preference}
-      onChange={(_event, data) => {
-        if (isThemePreference(data.value)) setPreference(data.value);
-      }}
-    >
-      {THEME_OPTIONS.map((option) => (
-        <Radio key={option.value} value={option.value} label={option.label} />
-      ))}
-    </RadioGroup>
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="テーマ" className="flex flex-wrap gap-2">
+        {THEME_OPTIONS.map((option) => {
+          const selected = preference === option.value;
+          return (
+            <Button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              variant={selected ? "default" : "outline"}
+              size="sm"
+              onClick={() => setPreference(option.value)}
+            >
+              {option.label}
+            </Button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">システムを選ぶとOSの設定に追従します。</p>
+    </div>
   );
 }

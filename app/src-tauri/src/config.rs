@@ -58,7 +58,7 @@ pub struct AppConfig {
 /// BeatToggle と BeatPulse は VRCOSC ではどちらも `Beat` に対応するため、
 /// 同じアドレスへ両方送ると競合する。既定では BeatToggle のみ有効にする。
 fn default_compatibility() -> CompatibilityMap {
-    let entries: [(&str, &[&str]); 15] = [
+    let entries: [(&str, &[&str]); 16] = [
         (
             "connected",
             &["/avatar/parameters/VRCOSC/Heartrate/Connected"],
@@ -83,6 +83,7 @@ fn default_compatibility() -> CompatibilityMap {
         ("rrTwitchUp", &[]),
         ("rrTwitchDown", &[]),
         ("activity", &[]),
+        ("demo", &[]),
     ];
 
     entries
@@ -227,6 +228,7 @@ compatibility {
   rrTwitchUp   = []
   rrTwitchDown = []
   activity     = []
+  demo         = []
 }
 "#;
 

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button, Card, makeStyles, mergeClasses } from "@fluentui/react-components";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatTime } from "@/lib/heart-rate";
 import type { MetricPoint, TimeDomain } from "@/lib/heart-rate-types";
 
@@ -21,28 +22,6 @@ const GUTTER_PERCENT = `${((PLOT_GUTTER_X / CHART_WIDTH) * 100).toFixed(4)}%`;
 // 境界をまたぐ曲線区間は窓外2点を参照し、その各値の平滑化にさらに2点必要になる。
 // この4点を残すことで、時間窓が次のサンプルへ進んでも境界付近の値と傾きを保つ。
 const BOUNDARY_NEIGHBOR_RADIUS = 4;
-
-// 見出し行は幅いっぱいのクリック領域にしたいが、Fluent Button は中央寄せ・最小幅・既定パディングを持つ。
-// Fluent のスタイルは CSS レイヤーの外に注入されるため Tailwind の utilities では打ち消せず、makeStyles を使う。
-const useStyles = makeStyles({
-  headerButton: {
-    width: "100%",
-    height: "auto",
-    minWidth: 0,
-    justifyContent: "space-between",
-    // グラフのプロット左端と同じ位置にタイトルと現在値を揃える。
-    padding: `0 ${GUTTER_PERCENT}`,
-  },
-  // 展開時だけ下に余白を作り、グラフとの間隔を確保する。
-  headerButtonExpanded: {
-    paddingBottom: "12px",
-  },
-  // 統計もプロットと同じガターに合わせる。
-  statsGrid: {
-    paddingLeft: GUTTER_PERCENT,
-    paddingRight: GUTTER_PERCENT,
-  },
-});
 
 export type HrChartPanelStats = {
   max: string | null;
@@ -222,111 +201,114 @@ export function HrChartPanel({
 }: HrChartPanelProps) {
   const gradientId = useId();
   const clipId = useId();
-  const styles = useStyles();
   const [expanded, setExpanded] = useState(true);
   const { areaPath, gridValues, hasPoints, path, timeTicks, xFor, yFor } = chartGeometry(points, smooth, timeDomain);
 
   return (
-    <Card appearance="filled" size="large" className="min-w-0">
-      <Button
-        appearance="transparent"
-        className={mergeClasses(styles.headerButton, expanded && styles.headerButtonExpanded)}
-        onClick={() => setExpanded((current) => !current)}
-        aria-expanded={expanded}
-      >
-        <span className="flex items-center gap-1.5 text-xl font-semibold text-foreground">
-          <ChevronDown
-            className={`size-5 text-muted-foreground transition-transform ${expanded ? "" : "-rotate-90"}`}
-            aria-hidden="true"
-          />
-          {title}
-        </span>
-        <span className="text-lg font-bold" style={{ color }}>
-          {current != null ? Math.round(current) : "--"}{" "}
-          <span className="text-sm font-normal text-secondary-foreground">{unit}</span>
-        </span>
-      </Button>
-      {expanded && (
-        <svg
-          className="block h-auto w-full"
-          viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-          role="img"
-          aria-label={`${title}のリアルタイムグラフ`}
+    <Card className="min-w-0 shadow-none">
+      <CardContent className="flex flex-col gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          className={`h-auto w-full justify-between hover:bg-transparent ${expanded ? "pb-3" : "py-0"}`}
+          style={{ paddingInline: GUTTER_PERCENT }}
+          onClick={() => setExpanded((current) => !current)}
+          aria-expanded={expanded}
         >
-          <defs>
-            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              {/* stroke/stop-color の属性は var() を解決しないため CSS プロパティとして渡す。 */}
-              <stop offset="0%" style={{ stopColor: color }} stopOpacity="0.2" />
-              <stop offset="100%" style={{ stopColor: color }} stopOpacity="0" />
-            </linearGradient>
-            {/* 描画は常にこの固定の矩形で切るため、窓が進んでも線の切れ端が跳ねない。 */}
-            <clipPath id={clipId}>
-              <rect
-                x={CHART_PADDING.left}
-                y={CHART_PADDING.top}
-                width={PLOT_WIDTH}
-                height={PLOT_HEIGHT}
-              />
-            </clipPath>
-          </defs>
-          {hasPoints && (
-            <>
-              {gridValues.map((value, index) => (
-                <text
-                  key={`${value}-${index}`}
-                  className="fill-muted-foreground text-[6px]"
-                  x={CHART_PADDING.left - 6}
-                  y={yFor(value) + 3}
-                  textAnchor="end"
-                >
-                  {value}
-                </text>
-              ))}
-              <g clipPath={`url(#${clipId})`}>
-                <path d={areaPath} fill={`url(#${gradientId})`} />
-                <path
-                  className={
-                    smooth
-                      ? "fill-none stroke-[0.5] [stroke-linecap:round] [stroke-linejoin:round]"
-                      : "fill-none stroke-[0.7]"
-                  }
-                  d={path}
-                  style={{ stroke: color }}
+          <span className="flex items-center gap-1.5 text-xl font-semibold text-foreground">
+            <ChevronDown
+              className={`size-5 text-muted-foreground transition-transform ${expanded ? "" : "-rotate-90"}`}
+              aria-hidden="true"
+            />
+            {title}
+          </span>
+          <span className="text-lg font-bold" style={{ color }}>
+            {current != null ? Math.round(current) : "--"}{" "}
+            <span className="text-sm font-normal text-secondary-foreground">{unit}</span>
+          </span>
+        </Button>
+        {expanded && (
+          <svg
+            className="block h-auto w-full"
+            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+            role="img"
+            aria-label={`${title}のリアルタイムグラフ`}
+          >
+            <defs>
+              <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                {/* stroke/stop-color の属性は var() を解決しないため CSS プロパティとして渡す。 */}
+                <stop offset="0%" style={{ stopColor: color }} stopOpacity="0.2" />
+                <stop offset="100%" style={{ stopColor: color }} stopOpacity="0" />
+              </linearGradient>
+              {/* 描画は常にこの固定の矩形で切るため、窓が進んでも線の切れ端が跳ねない。 */}
+              <clipPath id={clipId}>
+                <rect
+                  x={CHART_PADDING.left}
+                  y={CHART_PADDING.top}
+                  width={PLOT_WIDTH}
+                  height={PLOT_HEIGHT}
                 />
-              </g>
-            </>
-          )}
-          {timeTicks.map((tick) => {
-            const centerX = xFor(tick);
-            const label = formatTime(tick);
-            // 中央寄せのラベルがSVGの左右端からはみ出す目盛りは描かない。
-            // 右側にもガターを確保してあるため、通常はすべて収まる。
-            const halfWidth = (label.length * LABEL_CHAR_WIDTH) / 2;
-            if (centerX - halfWidth < 0 || centerX + halfWidth > CHART_WIDTH) return null;
-            return (
-              <text
-                key={tick}
-                className="fill-muted-foreground text-[6px]"
-                x={centerX}
-                y={PLOT_BASELINE_Y + 14}
-                textAnchor="middle"
-              >
-                {label}
-              </text>
-            );
-          })}
-        </svg>
-      )}
-      {expanded && (
-        <div className={mergeClasses("grid grid-cols-3 gap-x-4 gap-y-2 pt-3", styles.statsGrid)}>
-          {STAT_LABELS.map(({ key, label }) => (
-            <div key={key} className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm text-secondary-foreground">{label}</span>
-              <span className="text-base font-medium text-foreground">{stats[key] ?? "--"}</span>
-            </div>
-          ))}
-        </div>
-      )}
+              </clipPath>
+            </defs>
+            {hasPoints && (
+              <>
+                {gridValues.map((value, index) => (
+                  <text
+                    key={`${value}-${index}`}
+                    className="fill-muted-foreground text-[6px]"
+                    x={CHART_PADDING.left - 6}
+                    y={yFor(value) + 3}
+                    textAnchor="end"
+                  >
+                    {value}
+                  </text>
+                ))}
+                <g clipPath={`url(#${clipId})`}>
+                  <path d={areaPath} fill={`url(#${gradientId})`} />
+                  <path
+                    className={
+                      smooth
+                        ? "fill-none stroke-[0.5] [stroke-linecap:round] [stroke-linejoin:round]"
+                        : "fill-none stroke-[0.7]"
+                    }
+                    d={path}
+                    style={{ stroke: color }}
+                  />
+                </g>
+              </>
+            )}
+            {timeTicks.map((tick) => {
+              const centerX = xFor(tick);
+              const label = formatTime(tick);
+              // 中央寄せのラベルがSVGの左右端からはみ出す目盛りは描かない。
+              // 右側にもガターを確保してあるため、通常はすべて収まる。
+              const halfWidth = (label.length * LABEL_CHAR_WIDTH) / 2;
+              if (centerX - halfWidth < 0 || centerX + halfWidth > CHART_WIDTH) return null;
+              return (
+                <text
+                  key={tick}
+                  className="fill-muted-foreground text-[6px]"
+                  x={centerX}
+                  y={PLOT_BASELINE_Y + 14}
+                  textAnchor="middle"
+                >
+                  {label}
+                </text>
+              );
+            })}
+          </svg>
+        )}
+        {expanded && (
+          <div className="grid grid-cols-3 gap-x-4 gap-y-2 pt-1" style={{ paddingInline: GUTTER_PERCENT }}>
+            {STAT_LABELS.map(({ key, label }) => (
+              <div key={key} className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm text-secondary-foreground">{label}</span>
+                <span className="text-base font-medium text-foreground">{stats[key] ?? "--"}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
     </Card>
   );
 }
