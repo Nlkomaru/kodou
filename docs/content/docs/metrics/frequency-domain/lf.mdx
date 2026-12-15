@@ -34,7 +34,9 @@ LF の絶対値は個人差が非常に大きいため、正規化単位（n.u.�
 
 ## Kodou での対応
 
-未実装です。周波数領域解析には RR間隔のリサンプリングとスペクトル推定が必要で、安定した値を得るには数分の連続計測が要ります。
+実装済みです。ダッシュボード（直近 5 分間のリアルタイム窓）と履歴画面（録音全体の解析および 5 分超の録音に対する 5 分スライディング窓タイムライン）の両方で LF パワー（ms²・n.u.）を算出しています。
+
+スペクトル推定手法は既定の **Welch 法** に加え、欠損耐性の高い **Lomb–Scargle 法** を [設定 → HRV 解析](/config#hrv-解析) から選択できます。手法の詳細や信頼度基準は [スペクトル推定手法（Welch / Lomb–Scargle）](/metrics/frequency-domain/spectral-methods) を参照してください。
 
 [^1]: Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology. "Heart rate variability: standards of measurement, physiological interpretation and clinical use." *Circulation*, 1996; 93(5): 1043–1065. [DOI: 10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
 

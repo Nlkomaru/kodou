@@ -7,6 +7,7 @@ import {
   type HrvFrequencyAnalysis,
 } from "@/lib/hrv-frequency";
 import { fakeHrEnabledAtom, fakeHrModeAtom } from "@/state/fake-hr";
+import { hrvAnalysisMethodAtom } from "@/state/hrv";
 
 export const disconnectedStatus: HeartRateStatusEvent = {
   state: "disconnected",
@@ -113,7 +114,7 @@ export const oscStatsAtom = atom<HeartRateStats>((get) =>
 
 // リアルタイムHRV周波数解析（LF / HF 等）の派生atom。
 export const hrvAnalysisAtom = atom<HrvFrequencyAnalysis>((get) =>
-  analyzeHrvFromRrPoints(get(hrvRrHistoryAtom)),
+  analyzeHrvFromRrPoints(get(hrvRrHistoryAtom), get(hrvAnalysisMethodAtom)),
 );
 
 // 書き込みatom。Tauriイベントや操作ボタンから使う小さな状態遷移をまとめる。

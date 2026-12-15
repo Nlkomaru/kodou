@@ -9,6 +9,13 @@ export const HRV_HISTORY_LIMIT = 1200;
 
 export type HrvConfidence = "insufficient" | "low" | "medium" | "high";
 export type HrvInsufficientReason = "short_duration" | "gap_interrupted" | "few_beats";
+export type HrvAnalysisMethod = "welch" | "lomb-scargle";
+
+export const DEFAULT_HRV_ANALYSIS_METHOD: HrvAnalysisMethod = "welch";
+
+export function isHrvAnalysisMethod(value: unknown): value is HrvAnalysisMethod {
+  return value === "welch" || value === "lomb-scargle";
+}
 
 export type PsdPoint = {
   freqHz: number;
@@ -16,6 +23,7 @@ export type PsdPoint = {
 };
 
 export type HrvFrequencyAnalysis = {
+  method: HrvAnalysisMethod;
   durationSec: number;
   continuousDurationSec: number;
   longestContinuousDurationSec: number;
@@ -61,6 +69,12 @@ const WELCH_SEG_LEN = 256;
 const WELCH_MIN_SEG_LEN = 240;
 const FFT_SIZE = 1024;
 const PSD_MAX_FREQ_HZ = 0.5;
+
+// 窓付き Lomb-Scargle ペリオドグラムの定数（Welch 256サンプル@4Hz=64秒窓に揃える）
+const LS_WINDOW_MS = 64_000;
+const LS_STEP_MS = 32_000;
+const LS_MIN_WINDOW_SPAN_SEC = 45;
+const LS_MIN_ACTIVE_RR_SEC = 30;
 
 const TIMELINE_STEP_MS = 60_000;
 
@@ -436,6 +450,146 @@ function computeWelchPsd(resampledSegments: number[][]): Float64Array | null {
   return psdAccum;
 }
 
+// 実タイムスタンプ基準で線形トレンドを最小二乗法で除去する（Lomb-Scargle用）
+function detrendLinearTime(timesSec: number[], values: number[]): Float64Array {
+  const n = timesSec.length;
+  const out = new Float64Array(n);
+  if (n === 0) return out;
+
+  let tSum = 0;
+  let ySum = 0;
+  for (let i = 0; i < n; i += 1) {
+    tSum += timesSec[i];
+    ySum += values[i];
+  }
+  const tMean = tSum / n;
+  const yMean = ySum / n;
+
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < n; i += 1) {
+    const dt = timesSec[i] - tMean;
+    num += dt * (values[i] - yMean);
+    den += dt * dt;
+  }
+
+  const slope = den > 0 ? num / den : 0;
+  const intercept = yMean - slope * tMean;
+  for (let i = 0; i < n; i += 1) {
+    out[i] = values[i] - (intercept + slope * timesSec[i]);
+  }
+  return out;
+}
+
+// 窓付き Lomb-Scargle ペリオドグラムにより不等間隔RRデータから直接片側PSD（ms^2/Hz）を算出する
+function computeLombScarglePsd(cleaned: MetricPoint[]): Float64Array | null {
+  if (cleaned.length < MIN_VALID_BEATS_FOR_FREQ) return null;
+
+  const df = RESAMPLE_FS_HZ / FFT_SIZE;
+  const maxBin = Math.round(PSD_MAX_FREQ_HZ / df);
+  const psdAccum = new Float64Array(maxBin + 1);
+  let totalWindows = 0;
+
+  const accumulateWindow = (slice: MetricPoint[]) => {
+    const n = slice.length;
+    if (n < MIN_VALID_BEATS_FOR_FREQ) return;
+
+    const t0 = slice[0].timestamp;
+    const spanSec = (slice[n - 1].timestamp - t0) / 1000;
+    if (spanSec < LS_MIN_WINDOW_SPAN_SEC) return;
+
+    let activeMs = 0;
+    for (let i = 0; i < n; i += 1) {
+      activeMs += slice[i].value;
+    }
+    const activeSec = activeMs / 1000;
+    if (activeSec < LS_MIN_ACTIVE_RR_SEC) return;
+
+    const ts = new Array<number>(n);
+    const ys = new Array<number>(n);
+    for (let i = 0; i < n; i += 1) {
+      ts[i] = (slice[i].timestamp - t0) / 1000;
+      ys[i] = slice[i].value;
+    }
+
+    const detrended = detrendLinearTime(ts, ys);
+    const windowed = new Float64Array(n);
+    let winSqSum = 0;
+    for (let i = 0; i < n; i += 1) {
+      const wVal = 0.5 * (1 - Math.cos((2 * Math.PI * ts[i]) / spanSec));
+      windowed[i] = detrended[i] * wVal;
+      winSqSum += wVal * wVal;
+    }
+    if (winSqSum <= 0) return;
+
+    const meanRrSec = activeSec / n;
+    const scale = (2 * meanRrSec) / (winSqSum / n);
+
+    for (let k = 1; k <= maxBin; k += 1) {
+      const w = 2 * Math.PI * k * df;
+      let s2 = 0;
+      let c2 = 0;
+      for (let i = 0; i < n; i += 1) {
+        const a = 2 * w * ts[i];
+        s2 += Math.sin(a);
+        c2 += Math.cos(a);
+      }
+      const tau = Math.atan2(s2, c2) / (2 * w);
+
+      let yc = 0;
+      let ysSum = 0;
+      let cc = 0;
+      let ss = 0;
+      for (let i = 0; i < n; i += 1) {
+        const arg = w * (ts[i] - tau);
+        const cosA = Math.cos(arg);
+        const sinA = Math.sin(arg);
+        yc += windowed[i] * cosA;
+        ysSum += windowed[i] * sinA;
+        cc += cosA * cosA;
+        ss += sinA * sinA;
+      }
+
+      const p =
+        0.5 * ((cc > 1e-12 ? (yc * yc) / cc : 0) + (ss > 1e-12 ? (ysSum * ysSum) / ss : 0));
+      psdAccum[k] += scale * p;
+    }
+
+    totalWindows += 1;
+  };
+
+  const tStart = cleaned[0].timestamp;
+  const tEnd = cleaned[cleaned.length - 1].timestamp;
+
+  if (tEnd - tStart < LS_WINDOW_MS) {
+    accumulateWindow(cleaned);
+  } else {
+    let startIdx = 0;
+    for (let wStart = tStart; wStart + LS_WINDOW_MS <= tEnd + 1; wStart += LS_STEP_MS) {
+      const wEnd = wStart + LS_WINDOW_MS;
+      while (startIdx < cleaned.length && cleaned[startIdx].timestamp < wStart) {
+        startIdx += 1;
+      }
+      const slice: MetricPoint[] = [];
+      for (let i = startIdx; i < cleaned.length && cleaned[i].timestamp <= wEnd; i += 1) {
+        slice.push(cleaned[i]);
+      }
+      accumulateWindow(slice);
+    }
+    if (totalWindows === 0) {
+      accumulateWindow(cleaned);
+    }
+  }
+
+  if (totalWindows === 0) return null;
+
+  for (let k = 0; k <= maxBin; k += 1) {
+    psdAccum[k] /= totalWindows;
+  }
+
+  return psdAccum;
+}
+
 // 台形公式により指定周波数帯域 [fMin, fMax] のパワーを積分する（境界は線形補間）
 function integrateBandPower(psd: Float64Array, df: number, fMin: number, fMax: number): number {
   if (fMax <= fMin) return 0;
@@ -485,7 +639,10 @@ function determineConfidence(durationSec: number, validBeats: number): HrvConfid
 }
 
 // RR間隔の時系列点群からHRV周波数・時間領域解析を実行する
-export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnalysis {
+export function analyzeHrvFromRrPoints(
+  points: MetricPoint[],
+  method: HrvAnalysisMethod = DEFAULT_HRV_ANALYSIS_METHOD,
+): HrvFrequencyAnalysis {
   const { cleaned, artifactRatio } = preprocessRrPoints(points);
   const validBeats = cleaned.length;
   const rawDurationSec =
@@ -508,6 +665,7 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
   const confidence = determineConfidence(rawDurationSec, validBeats);
 
   const insufficientResult = (reason: HrvInsufficientReason): HrvFrequencyAnalysis => ({
+    method,
     durationSec,
     continuousDurationSec,
     longestContinuousDurationSec,
@@ -529,6 +687,14 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
   });
 
   if (confidence === "insufficient") {
+    if (method === "lomb-scargle") {
+      const reason: HrvInsufficientReason =
+        rawDurationSec >= HRV_MIN_DURATION_SEC && validBeats < MIN_VALID_BEATS_FOR_FREQ
+          ? "few_beats"
+          : "short_duration";
+      return insufficientResult(reason);
+    }
+
     const reason: HrvInsufficientReason =
       rawLongestContinuousSec >= HRV_MIN_DURATION_SEC && validBeats < MIN_VALID_BEATS_FOR_FREQ
         ? "few_beats"
@@ -538,14 +704,21 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
     return insufficientResult(reason);
   }
 
-  const resampledSegments = resampleSegmentsAt4Hz(segments);
-  if (resampledSegments.length === 0) {
-    return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
-  }
-
-  const psdArray = computeWelchPsd(resampledSegments);
-  if (!psdArray) {
-    return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
+  let psdArray: Float64Array | null;
+  if (method === "lomb-scargle") {
+    psdArray = computeLombScarglePsd(cleaned);
+    if (!psdArray) {
+      return insufficientResult("gap_interrupted");
+    }
+  } else {
+    const resampledSegments = resampleSegmentsAt4Hz(segments);
+    if (resampledSegments.length === 0) {
+      return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
+    }
+    psdArray = computeWelchPsd(resampledSegments);
+    if (!psdArray) {
+      return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
+    }
   }
 
   const df = RESAMPLE_FS_HZ / FFT_SIZE;
@@ -574,6 +747,7 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
   }
 
   return {
+    method,
     durationSec,
     continuousDurationSec,
     longestContinuousDurationSec,
@@ -628,12 +802,15 @@ export function extractRrPointsFromSamples(samples: RecordedHeartRateSample[]): 
 }
 
 // 録音データ全体のHRV解析と、5分超録音時のスライディング窓タイムラインを算出する
-export function analyzeRecordingHrv(samples: RecordedHeartRateSample[]): {
+export function analyzeRecordingHrv(
+  samples: RecordedHeartRateSample[],
+  method: HrvAnalysisMethod = DEFAULT_HRV_ANALYSIS_METHOD,
+): {
   overall: HrvFrequencyAnalysis;
   timeline: HrvTimelinePoint[];
 } {
   const points = extractRrPointsFromSamples(samples);
-  const overall = analyzeHrvFromRrPoints(points);
+  const overall = analyzeHrvFromRrPoints(points, method);
   const timeline: HrvTimelinePoint[] = [];
 
   if (points.length >= 2) {
@@ -646,7 +823,7 @@ export function analyzeRecordingHrv(samples: RecordedHeartRateSample[]): {
         const windowPoints = points.filter(
           (p) => p.timestamp >= windowStart && p.timestamp <= windowEnd,
         );
-        const analysis = analyzeHrvFromRrPoints(windowPoints);
+        const analysis = analyzeHrvFromRrPoints(windowPoints, method);
         if (
           analysis.confidence !== "insufficient" &&
           analysis.lfHfRatio !== null &&

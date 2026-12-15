@@ -26,8 +26,8 @@
 
 - 関数コンポーネントと Hooks を使用してください（クラスコンポーネントは使用しない）。
 - 状態管理には Jotai（`atom` / `useAtom`）を活用してください。グローバルな props バケツリレーは避けてください。
-- UI コンポーネントは `app/src/components/ui/` 配下の shadcn コンポーネントをベースに構築してください。
-- スタイリングは Tailwind CSS v4 のユーティリティクラスを使用してください。
+- UI コンポーネントは `app/src/components/ui/` 配下の Radix UI + Panda CSS レシピベースのコンポーネントで構築してください。
+- スタイリングは Panda CSS（`@styled-system/css` / `app/src/theme/` のトークン）を使用してください。
 - アイコンは `lucide-react` を使用してください。
 - 1コンポーネントにつき1ファイルとし、コンポーネント名とファイル名を一致させてください。
 - Tauri バックエンドとの通信は `@tauri-apps/api` の `invoke` / `listen` を使用してください。

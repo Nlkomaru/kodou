@@ -8,11 +8,17 @@ import { formatTime } from "@/lib/heart-rate";
 import {
   HRV_MIN_DURATION_SEC,
   HRV_MIN_VALID_BEATS,
+  type HrvAnalysisMethod,
   type HrvConfidence,
   type HrvFrequencyAnalysis,
   type HrvTimelinePoint,
   type PsdPoint,
 } from "@/lib/hrv-frequency";
+
+const METHOD_LABEL_MAP: Record<HrvAnalysisMethod, string> = {
+  welch: "Welch 法",
+  "lomb-scargle": "Lomb–Scargle 法",
+};
 
 export type HrvAnalysisPanelProps = {
   analysis: HrvFrequencyAnalysis;
@@ -566,10 +572,19 @@ function formatCollectingCopy(
   reason: HrvFrequencyAnalysis["insufficientReason"],
   isLive: boolean,
   collectedSec: number,
+  method: HrvAnalysisMethod,
 ): { heading: string; description: string } {
   const recommendedMin = RECOMMENDED_DURATION_SEC / 60;
 
   if (reason === "gap_interrupted") {
+    if (method === "lomb-scargle") {
+      return {
+        heading: "有効なRR間隔データが不足しています",
+        description: isLive
+          ? "途切れが長いため有効なRR間隔が足りません。計測を続けるとデータが揃い次第解析を開始します。"
+          : "途切れが長いため有効なRR間隔が不足しており、周波数解析を実行できません。",
+      };
+    }
     if (isLive) {
       return {
         heading: "RR間隔が途切れたため、連続データを再収集中です",
@@ -585,7 +600,14 @@ function formatCollectingCopy(
   if (reason === "few_beats") {
     return {
       heading: "周波数解析に必要なRR間隔データを収集中です",
-      description: `途切れなく最低 ${HRV_MIN_DURATION_SEC} 秒かつ ${HRV_MIN_VALID_BEATS} 拍以上の有効データから暫定表示を開始します（安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
+      description: `最低 ${HRV_MIN_DURATION_SEC} 秒かつ ${HRV_MIN_VALID_BEATS} 拍以上の有効データから暫定表示を開始します（安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
+    };
+  }
+
+  if (method === "lomb-scargle") {
+    return {
+      heading: "周波数解析に必要なRR間隔データを収集中です",
+      description: `最低 ${HRV_MIN_DURATION_SEC} 秒のRR間隔データから暫定表示を開始します（5秒超の途切れがあっても補間なしで解析・安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
     };
   }
 
@@ -616,9 +638,12 @@ export function HrvAnalysisPanel({
   const badge = CONFIDENCE_BADGE_MAP[analysis.confidence];
 
   const isBeatShortage = analysis.insufficientReason === "few_beats";
-  const rawProgressSec = isLive
-    ? analysis.continuousDurationSec
-    : analysis.longestContinuousDurationSec;
+  const rawProgressSec =
+    analysis.method === "lomb-scargle"
+      ? analysis.durationSec
+      : isLive
+        ? analysis.continuousDurationSec
+        : analysis.longestContinuousDurationSec;
   const targetSec = Math.min(HRV_MIN_DURATION_SEC - 0.1, Math.max(0, rawProgressSec));
   const collectedSec = Math.min(HRV_MIN_DURATION_SEC - 1, Math.floor(rawProgressSec));
 
@@ -640,6 +665,7 @@ export function HrvAnalysisPanel({
     analysis.insufficientReason,
     isLive,
     collectedSec,
+    analysis.method,
   );
 
   const prefersReducedMotion =
@@ -936,7 +962,8 @@ export function HrvAnalysisPanel({
               })}
             >
               <span>
-                解析時間: {Math.floor(analysis.durationSec)} 秒 ・ 有効拍数: {analysis.validBeats} 拍
+                解析時間: {Math.floor(analysis.durationSec)} 秒 ・ 有効拍数: {analysis.validBeats} 拍 ・{" "}
+                {METHOD_LABEL_MAP[analysis.method]}
               </span>
               <span>アーチファクト補正率: {(analysis.artifactRatio * 100).toFixed(1)}%</span>
             </div>

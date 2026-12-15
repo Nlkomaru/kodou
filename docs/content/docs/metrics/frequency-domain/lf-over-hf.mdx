@@ -43,8 +43,9 @@ LF/HF = LF n.u. / HF n.u.
 
 ## Kodou での対応
 
-未実装です。
-各指標と自律神経の対応関係、およびアバター制御への使い方は [自律神経状態の判定](/metrics/stress-state) にまとめています。
+実装済みです。ダッシュボード（直近 5 分間のリアルタイム窓）と履歴画面（録音全体の解析および 5 分超の録音に対する 5 分スライディング窓タイムライン）の両方で LF/HF 比を算出しています。
+
+スペクトル推定手法は既定の **Welch 法** に加え、欠損耐性の高い **Lomb–Scargle 法** を [設定 → HRV 解析](/config#hrv-解析) から選択できます。手法の詳細は [スペクトル推定手法（Welch / Lomb–Scargle）](/metrics/frequency-domain/spectral-methods)、各指標と自律神経の対応関係およびアバター制御への使い方は [自律神経状態の判定](/metrics/stress-state) を参照してください。
 
 [^1]: Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology. "Heart rate variability: standards of measurement, physiological interpretation and clinical use." *Circulation*, 1996; 93(5): 1043–1065. [DOI: 10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
 

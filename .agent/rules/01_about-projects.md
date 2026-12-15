@@ -12,15 +12,15 @@ Bluetooth LE 心拍デバイスから心拍データを受信し、OSC 経由で
 - **Rust** — 心拍デバイス通信 (btleplug)、OSC 送信 (rosc)、記録保存 (Parquet/Arrow) などのネイティブ実装
 - **React 19 + Vite** — フロントエンド UI
 - **TypeScript** — フロントエンドの型安全な実装
-- **Tailwind CSS v4** — スタイリング
+- **Panda CSS** — スタイリング・Variable Tokens（`app/src/theme/`、prefix `kdu`）
 - **Jotai** — 状態管理（アトム指向）
-- **shadcn / Radix UI / lucide-react** — UI コンポーネント
+- **Radix UI / lucide-react** — UI プリミティブ・アイコン（`app/src/components/ui/`）
 - **Storybook 10** — UI コンポーネントのカタログ (`app/.storybook`)
 
 ### ドキュメントサイト (`docs/`)
 
-- **Next.js + Fumadocs** — ドキュメントサイト（`kodou.vrc.nikomaru.dev` で公開）
-- **GitHub Pages** — ドキュメントのデプロイ先
+- **TanStack Start + Vite+ + Fumadocs** — ドキュメントサイト（`kodou.vrc.nikomaru.dev` で公開）
+- **Cloudflare Workers (Static Assets)** — ドキュメントのデプロイ先
 
 ### インフラ・CI
 

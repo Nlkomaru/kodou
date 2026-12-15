@@ -7,6 +7,7 @@ import {
   analyzeRecordingHrv,
   appendHrvRrHistory,
   extractRrPointsFromSamples,
+  isHrvAnalysisMethod,
 } from "./hrv-frequency.ts";
 import { rrIntervalsToPoints } from "./heart-rate.ts";
 import type { MetricPoint, RecordedHeartRateSample } from "./heart-rate-types.ts";
@@ -354,4 +355,90 @@ test("live streaming of real recording fixture reaches high confidence without 3
 
   assert.ok(highCount > 0, "Expected live fixture stream to reach high confidence");
   assert.equal(mismatchCount, 0);
+});
+
+test("isHrvAnalysisMethod validates supported methods", () => {
+  assert.equal(isHrvAnalysisMethod("welch"), true);
+  assert.equal(isHrvAnalysisMethod("lomb-scargle"), true);
+  assert.equal(isHrvAnalysisMethod("unknown"), false);
+  assert.equal(isHrvAnalysisMethod(null), false);
+});
+
+test("computes Lomb-Scargle PSD accurately on synthetic 320s and gapped 35s+8s+35s data", () => {
+  const cleanPoints = generateSyntheticRrPoints(320);
+  const cleanRes = analyzeHrvFromRrPoints(cleanPoints, "lomb-scargle");
+  assert.equal(cleanRes.method, "lomb-scargle");
+  assert.equal(cleanRes.confidence, "high");
+  assert.equal(cleanRes.psd.length, 129);
+  assert.ok(cleanRes.lfPower !== null && cleanRes.lfPower >= 450 * 0.9 && cleanRes.lfPower <= 450 * 1.1);
+  assert.ok(cleanRes.hfPower !== null && cleanRes.hfPower >= 200 * 0.9 && cleanRes.hfPower <= 200 * 1.1);
+  assert.ok(cleanRes.lfHfRatio !== null && cleanRes.lfHfRatio >= 2.25 * 0.9 && cleanRes.lfHfRatio <= 2.25 * 1.1);
+  for (const pt of cleanRes.psd) {
+    assert.ok(Number.isFinite(pt.freqHz) && Number.isFinite(pt.power));
+  }
+
+  // 35s + 8s gap + 35s: Welch stays insufficient, Lomb-Scargle succeeds in low confidence
+  const seg1 = generateSyntheticRrPoints(35, undefined, 8_000_000);
+  const seg2 = generateSyntheticRrPoints(35, undefined, seg1[seg1.length - 1].timestamp + 8_000);
+  const gapped = [...seg1, ...seg2];
+
+  const welchGapped = analyzeHrvFromRrPoints(gapped, "welch");
+  assert.equal(welchGapped.confidence, "insufficient");
+
+  const lsGapped = analyzeHrvFromRrPoints(gapped, "lomb-scargle");
+  assert.equal(lsGapped.method, "lomb-scargle");
+  assert.equal(lsGapped.confidence, "low");
+  assert.ok(lsGapped.lfPower !== null && lsGapped.lfPower >= 350 && lsGapped.lfPower <= 550);
+  assert.ok(lsGapped.hfPower !== null && lsGapped.hfPower >= 140 && lsGapped.hfPower <= 280);
+});
+
+test("Lomb-Scargle rejects extreme dropout windows with insufficient active RR data", () => {
+  // 12s data (500ms RR => ~25 beats) + 55s gap + 12s data (500ms RR => ~25 beats):
+  // >= 30 valid beats and >= 60s span, but active RR (~25s) < 30s so PSD returns null
+  const seg1 = generateSyntheticRrPoints(12, () => 500, 9_000_000);
+  const seg2 = generateSyntheticRrPoints(12, () => 500, seg1[seg1.length - 1].timestamp + 55_000);
+  const res = analyzeHrvFromRrPoints([...seg1, ...seg2], "lomb-scargle");
+  assert.equal(res.confidence, "insufficient");
+  assert.equal(res.insufficientReason, "gap_interrupted");
+});
+
+test("Lomb-Scargle analyzes real recording fixture and reduces live insufficient ticks vs Welch", () => {
+  const gz = readFileSync(new URL("./__fixtures__/2026-12-14_1.json.gz", import.meta.url));
+  const samples = JSON.parse(gunzipSync(gz).toString("utf8")) as RecordedHeartRateSample[];
+
+  const { overall, timeline } = analyzeRecordingHrv(samples, "lomb-scargle");
+  assert.equal(overall.method, "lomb-scargle");
+  assert.equal(overall.confidence, "high");
+  assert.ok(overall.lfPower !== null && Number.isFinite(overall.lfPower));
+  assert.ok(overall.hfPower !== null && Number.isFinite(overall.hfPower));
+  assert.ok(overall.lfHfRatio !== null && Number.isFinite(overall.lfHfRatio));
+  assert.ok(timeline.length >= 60);
+
+  let history: MetricPoint[] = [];
+  let welchInsufficientAfter60 = 0;
+  let lsInsufficientAfter60 = 0;
+  const t0 = samples[0].timestampMs;
+
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = samples[index];
+    if (sample.rrIntervalsMs.length > 0) {
+      history = appendHrvRrHistory(
+        history,
+        rrIntervalsToPoints(sample.timestampMs, sample.rrIntervalsMs),
+      );
+    }
+    if (index % 10 === 0 && (sample.timestampMs - t0) / 1000 >= 60) {
+      if (analyzeHrvFromRrPoints(history, "welch").confidence === "insufficient") {
+        welchInsufficientAfter60 += 1;
+      }
+      if (analyzeHrvFromRrPoints(history, "lomb-scargle").confidence === "insufficient") {
+        lsInsufficientAfter60 += 1;
+      }
+    }
+  }
+
+  assert.ok(
+    lsInsufficientAfter60 < welchInsufficientAfter60 / 2,
+    `Expected Lomb-Scargle insufficient ticks (${lsInsufficientAfter60}) to be much lower than Welch (${welchInsufficientAfter60})`,
+  );
 });

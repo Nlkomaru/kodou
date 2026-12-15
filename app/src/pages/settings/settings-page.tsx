@@ -1,7 +1,9 @@
 import { css } from "@styled-system/css";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Controls } from "./controls";
+import { DataLocationSettings } from "./data-location-settings";
 import { DevicePicker } from "./device-picker";
+import { HrvMethodSelector } from "./hrv-method-selector";
 import { StartupSettings } from "./startup-settings";
 import { ThemeSelector } from "./theme-selector";
 
@@ -35,6 +37,18 @@ export function SettingsPage() {
 
       <Card variant="elevated">
         <CardHeader>
+          <CardTitle>HRV 解析</CardTitle>
+          <CardDescription>
+            ダッシュボードと履歴解析の周波数解析（LF / HF）に使うスペクトル推定手法を選択します。選択内容は次回起動時にも引き継がれます。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <HrvMethodSelector />
+        </CardContent>
+      </Card>
+
+      <Card variant="elevated">
+        <CardHeader>
           <CardTitle>テーマ</CardTitle>
           <CardDescription>
             アプリ全体の配色を選択します。システムを選ぶとOSの設定に追従し、選択内容は次回起動時にも引き継がれます。
@@ -42,6 +56,18 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent>
           <ThemeSelector />
+        </CardContent>
+      </Card>
+
+      <Card variant="elevated">
+        <CardHeader>
+          <CardTitle>データと設定ファイル</CardTitle>
+          <CardDescription>
+            設定ファイル（HOCON）や保存された心拍記録データの保存先フォルダを開きます。
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataLocationSettings />
         </CardContent>
       </Card>
     </div>
