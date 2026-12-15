@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { invoke } from "@tauri-apps/api/core";
+import { css } from "@styled-system/css";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -102,21 +103,45 @@ export function OscPanel() {
   };
 
   return (
-    <Card className="shadow-none">
+    <Card variant="elevated">
       <CardHeader>
-        <div className="flex items-center justify-between gap-3">
+        <div
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "3",
+          })}
+        >
           <div>
-            <CardTitle className="text-base">OSC送信</CardTitle>
-            <CardDescription className="mt-1">VRChatのAvatar Parameter OSCへ心拍データを送ります</CardDescription>
+            <CardTitle className={css({ fontSize: "md" })}>OSC送信</CardTitle>
+            <CardDescription className={css({ mt: "1" })}>
+              VRChatのAvatar Parameter OSCへ心拍データを送ります
+            </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
+          <div
+            className={css({
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "4",
+            })}
+          >
+            <div className={css({ display: "flex", alignItems: "center", gap: "2" })}>
               <Switch
                 id={demoToggleId}
                 checked={demoEnabled}
                 onCheckedChange={setDemoEnabled}
               />
-              <Label htmlFor={demoToggleId} className="cursor-pointer whitespace-nowrap text-xs font-medium">
+              <Label
+                htmlFor={demoToggleId}
+                className={css({
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  fontSize: "xs",
+                  fontWeight: "medium",
+                })}
+              >
                 デモモード
               </Label>
             </div>
@@ -124,7 +149,7 @@ export function OscPanel() {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
         <DemoModePanel
           enabled={demoEnabled}
           mode={demoMode}

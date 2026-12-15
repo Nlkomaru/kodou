@@ -36,7 +36,8 @@ const preview: Preview = {
   parameters: {
     backgrounds: {
       options: {
-        kodou: { name: "Kodou", value: "#f5f1e6" },
+        kodou: { name: "Kodou", value: "#F5F0E4" },
+        "kodou-dark": { name: "Kodou Dark", value: "#28221D" },
       },
     },
   },

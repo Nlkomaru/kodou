@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { css } from "@styled-system/css";
 import { DEFAULT_FAKE_HR_CONFIG, type FakeHrConfig, type FakeHrMode } from "@/lib/fake-heart-rate";
 import type { RecordingFile } from "@/lib/heart-rate-types";
 import { DemoModePanel } from "./demo-mode-panel";
@@ -22,7 +23,7 @@ function InteractiveDemoModePanel({ initialMode }: { initialMode: FakeHrMode }) 
   const [selectedPath, setSelectedPath] = useState<string | null>(SAMPLE_RECORDINGS[0].path);
 
   return (
-    <div className="w-[36rem] p-4">
+    <div className={css({ w: "36rem", p: "4" })}>
       <DemoModePanel
         enabled={true}
         mode={mode}

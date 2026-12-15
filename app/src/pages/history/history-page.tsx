@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useAtomValue, useSetAtom } from "jotai";
+import { css } from "@styled-system/css";
 import { HrvAnalysisPanel } from "@/components/hrv-analysis-panel/hrv-analysis-panel";
 import { RecordingList } from "@/components/recording-list/recording-list";
 import {
@@ -99,8 +100,10 @@ export function HistoryPage() {
   const replayingPath = demoEnabled && demoMode === "replay" ? (replayTarget?.path ?? null) : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      {error && <p className="text-xs text-destructive">{error}</p>}
+    <div className={css({ display: "flex", flexDirection: "column", gap: "3" })}>
+      {error && (
+        <p className={css({ fontSize: "xs", color: "status.danger.fg" })}>{error}</p>
+      )}
       <RecordingList
         recordings={recordings}
         activePath={recordingPath}
@@ -112,7 +115,13 @@ export function HistoryPage() {
       />
 
       <Dialog open={analysisTarget !== null} onOpenChange={handleCloseAnalysis}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          className={css({
+            maxH: "85vh",
+            overflowY: "auto",
+            sm: { maxW: "768px" },
+          })}
+        >
           <DialogHeader>
             <DialogTitle>{analysisTarget?.name ?? "HRV 解析"}</DialogTitle>
             <DialogDescription>
@@ -120,12 +129,30 @@ export function HistoryPage() {
             </DialogDescription>
           </DialogHeader>
           {analysisLoading && (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p
+              className={css({
+                py: "8",
+                textAlign: "center",
+                fontSize: "sm",
+                color: "fg.muted",
+              })}
+            >
               記録データを読み込んで解析しています...
             </p>
           )}
           {analysisError && (
-            <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+            <p
+              className={css({
+                rounded: "item",
+                borderWidth: "thin",
+                borderStyle: "solid",
+                borderColor: "status.danger.border",
+                bg: "status.danger.bg",
+                p: "3",
+                fontSize: "sm",
+                color: "status.danger.fg",
+              })}
+            >
               {analysisError}
             </p>
           )}

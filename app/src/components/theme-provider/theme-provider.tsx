@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useAtomValue } from "jotai";
+import { css } from "@styled-system/css";
 import type { ThemePreference, ThemeScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { resolvedThemeSchemeAtom, systemThemeSchemeAtom } from "@/state/theme";
@@ -48,8 +49,12 @@ export function ThemeProvider({ children, preference }: ThemeProviderProps) {
     <ThemeProviderContext.Provider value={true}>
       <div
         className={cn(
-          "kodou-theme-root bg-background text-foreground",
-          !nested && "min-h-screen",
+          "kodou-theme-root",
+          css({
+            bg: "bg.canvas",
+            color: "fg.DEFAULT",
+            minH: nested ? undefined : "100vh",
+          }),
           scheme === "dark" && "dark",
         )}
         data-color-scheme={scheme}

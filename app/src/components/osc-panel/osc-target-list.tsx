@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Plus, Send, X } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SectionHeading } from "./section-heading";
 
@@ -42,47 +44,62 @@ export function OscTargetList({ targets, onAdd, onRemove }: OscTargetListProps) 
   };
 
   return (
-    <section className="grid gap-2">
+    <section className={css({ display: "grid", gap: "2" })}>
       <SectionHeading icon={Send} label="送信先" count={targets.length} />
       {targets.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
+        <div className={css({ display: "flex", flexDirection: "column", gap: "1.5" })}>
           {targets.map((target) => (
-            <div key={target} className="flex items-center gap-1.5">
-              <Badge variant="secondary" className="font-mono text-xs">
+            <div key={target} className={css({ display: "flex", alignItems: "center", gap: "1.5" })}>
+              <Badge variant="secondary" className={css({ fontFamily: "mono", fontSize: "xs" })}>
                 {target}
               </Badge>
               <button
                 type="button"
                 onClick={() => onRemove(target)}
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                className={css({
+                  display: "inline-flex",
+                  w: "5",
+                  h: "5",
+                  flexShrink: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  rounded: "pill",
+                  color: "fg.muted",
+                  cursor: "pointer",
+                  _hover: {
+                    bg: "status.danger.bg",
+                    color: "status.danger.fg",
+                  },
+                })}
                 aria-label={`${target} を削除`}
               >
-                <X className="size-3" />
+                <X className={css({ w: "3", h: "3" })} />
               </button>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">送信先が設定されていません</p>
+        <p className={css({ fontSize: "xs", color: "fg.muted" })}>送信先が設定されていません</p>
       )}
-      <div className="flex gap-1.5">
+      <div className={css({ display: "flex", gap: "1.5" })}>
         <Input
+          size="sm"
           value={newTarget}
-          onChange={(e) => { setNewTarget(e.target.value); setError(""); }}
-          onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+          onChange={(e) => {
+            setNewTarget(e.target.value);
+            setError("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleAdd();
+          }}
           placeholder="127.0.0.1:9000"
-          className="h-8 text-xs"
         />
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary px-3.5 py-1 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="size-3" />
+        <Button type="button" variant="default" size="sm" onClick={handleAdd}>
+          <Plus className={css({ w: "3", h: "3" })} />
           追加
-        </button>
+        </Button>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className={css({ fontSize: "xs", color: "status.danger.fg" })}>{error}</p>}
     </section>
   );
 }

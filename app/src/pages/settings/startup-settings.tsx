@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
+import { css } from "@styled-system/css";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { startupSettingsAtom, updateStartupSettingsAtom } from "@/state/startup";
@@ -13,12 +14,21 @@ export function StartupSettings() {
   const autoConnectId = useId();
   const restoreStoppedId = useId();
 
+  const rowClass = css({
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: "4",
+  });
+  const textStackClass = css({ display: "flex", flexDirection: "column", gap: "1" });
+  const descClass = css({ fontSize: "xs", color: "fg.muted" });
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
+      <div className={rowClass}>
+        <div className={textStackClass}>
           <Label htmlFor={autoConnectId}>起動時に自動接続する</Label>
-          <p className="text-xs text-muted-foreground">
+          <p className={descClass}>
             前回接続したデバイスが保存されている場合のみ、起動時に自動で接続します。接続は「接続」ボタンからいつでも手動で行えます。
           </p>
         </div>
@@ -29,10 +39,10 @@ export function StartupSettings() {
         />
       </div>
 
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+      <div className={rowClass}>
+        <div className={textStackClass}>
           <Label htmlFor={restoreStoppedId}>前回の停止状態を引き継ぐ</Label>
-          <p className="text-xs text-muted-foreground">
+          <p className={descClass}>
             終了時に計測を停止していた場合は自動接続しません。Bluetoothの一時的な切断は停止として扱わず、次回起動時に再接続します。
           </p>
         </div>

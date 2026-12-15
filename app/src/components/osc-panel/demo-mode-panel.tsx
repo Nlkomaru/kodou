@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { FlaskConical } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,15 +47,32 @@ export function DemoModePanel({
     onConfigChange({ [key]: value });
   };
 
+  const fieldStackClass = css({ display: "flex", flexDirection: "column", gap: "1" });
+  const fieldLabelClass = css({ fontSize: "xs", color: "fg.muted" });
+  const modeBoxClass = css({
+    display: "grid",
+    gap: "3",
+    rounded: "item",
+    bg: "bg.subtle",
+    borderWidth: "thin",
+    borderStyle: "solid",
+    borderColor: "border.subtle",
+    p: "3",
+  });
+
   return (
-    <section className="grid gap-3">
+    <section className={css({ display: "grid", gap: "3" })}>
       <SectionHeading icon={FlaskConical} label="デモモード" />
-      <p className="text-xs text-muted-foreground">
+      <p className={css({ fontSize: "xs", color: "fg.muted" })}>
         BLE 心拍センサーを使わずに、乱数生成または過去の記録ファイルから心拍データを流し込みます。有効時は実際の BLE 接続を停止します。
       </p>
 
       {/* データソース切り替え */}
-      <div role="radiogroup" aria-label="デモデータソース" className="flex flex-wrap gap-2">
+      <div
+        role="radiogroup"
+        aria-label="デモデータソース"
+        className={css({ display: "flex", flexWrap: "wrap", gap: "2" })}
+      >
         <Button
           type="button"
           role="radio"
@@ -78,46 +96,59 @@ export function DemoModePanel({
       </div>
 
       {mode === "rng" ? (
-        <div className="grid gap-3 rounded-lg bg-muted/40 p-3">
-          <div className="grid gap-2 sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">平均 BPM</Label>
+        <div className={modeBoxClass}>
+          <div
+            className={css({
+              display: "grid",
+              gap: "2",
+              sm: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
+            })}
+          >
+            <div className={fieldStackClass}>
+              <Label className={fieldLabelClass}>平均 BPM</Label>
               <Input
+                size="sm"
                 type="number"
                 min={30}
                 max={220}
                 value={config.meanBpm}
                 onChange={(e) => updateNumber("meanBpm", e.target.value)}
-                className="h-8 text-xs"
               />
             </div>
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">変動幅 (標準偏差)</Label>
+            <div className={fieldStackClass}>
+              <Label className={fieldLabelClass}>変動幅 (標準偏差)</Label>
               <Input
+                size="sm"
                 type="number"
                 min={0}
                 max={40}
                 value={config.stdDevBpm}
                 onChange={(e) => updateNumber("stdDevBpm", e.target.value)}
-                className="h-8 text-xs"
               />
             </div>
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">通知間隔 (ms)</Label>
+            <div className={fieldStackClass}>
+              <Label className={fieldLabelClass}>通知間隔 (ms)</Label>
               <Input
+                size="sm"
                 type="number"
                 min={200}
                 max={5000}
                 step={100}
                 value={config.intervalMs}
                 onChange={(e) => updateNumber("intervalMs", e.target.value)}
-                className="h-8 text-xs"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={rsaSwitchId} className="text-xs text-muted-foreground">
+          <div
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "2",
+            })}
+          >
+            <Label htmlFor={rsaSwitchId} className={fieldLabelClass}>
               呼吸性のゆらぎ（RSA）を加える
             </Label>
             <Switch
@@ -128,10 +159,16 @@ export function DemoModePanel({
           </div>
         </div>
       ) : (
-        <div className="grid gap-3 rounded-lg bg-muted/40 p-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">記録ファイル</Label>
+        <div className={modeBoxClass}>
+          <div
+            className={css({
+              display: "grid",
+              gap: "2",
+              sm: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+            })}
+          >
+            <div className={fieldStackClass}>
+              <Label className={fieldLabelClass}>記録ファイル</Label>
               <Select
                 value={selectedReplayPath ?? ""}
                 onValueChange={(path) => {
@@ -140,7 +177,7 @@ export function DemoModePanel({
                 }}
                 disabled={recordings.length === 0}
               >
-                <SelectTrigger className="h-8 w-full text-xs">
+                <SelectTrigger size="sm" className={css({ w: "full" })}>
                   <SelectValue
                     placeholder={recordings.length === 0 ? "記録ファイルがありません" : "記録ファイルを選択"}
                   />
@@ -155,8 +192,8 @@ export function DemoModePanel({
               </Select>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">再生速度</Label>
+            <div className={fieldStackClass}>
+              <Label className={fieldLabelClass}>再生速度</Label>
               <Select
                 value={String(config.replaySpeed)}
                 onValueChange={(value) => {
@@ -164,7 +201,7 @@ export function DemoModePanel({
                   if (!Number.isNaN(speed)) onConfigChange({ replaySpeed: speed });
                 }}
               >
-                <SelectTrigger className="h-8 w-full text-xs">
+                <SelectTrigger size="sm" className={css({ w: "full" })}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -178,8 +215,15 @@ export function DemoModePanel({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor={loopSwitchId} className="text-xs text-muted-foreground">
+          <div
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "2",
+            })}
+          >
+            <Label htmlFor={loopSwitchId} className={fieldLabelClass}>
               末尾まで再生したらループする
             </Label>
             <Switch
@@ -190,14 +234,20 @@ export function DemoModePanel({
           </div>
 
           {enabled && progress && (
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p
+              className={css({
+                fontSize: "xs",
+                color: "fg.muted",
+                fontVariantNumeric: "tabular-nums",
+              })}
+            >
               再生進捗: {progress.currentIndex} / {progress.total} サンプル
             </p>
           )}
         </div>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className={css({ fontSize: "xs", color: "status.danger.fg" })}>{error}</p>}
     </section>
   );
 }

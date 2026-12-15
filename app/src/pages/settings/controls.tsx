@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Bluetooth, Radio, Square } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
 import { isTauriRuntime } from "@/lib/heart-rate";
 import { saveLastDevice } from "@/lib/last-device";
@@ -120,13 +121,13 @@ export function Controls() {
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={css({ display: "flex", flexWrap: "wrap", gap: "2" })}>
       <Button
         type="button"
         onClick={scanDevices}
         disabled={status.state === "scanning" || status.state === "connecting"}
       >
-        <Radio className="size-4" aria-hidden="true" />
+        <Radio className={css({ w: "4", h: "4" })} aria-hidden="true" />
         {status.state === "scanning" ? "検索中..." : "スキャン"}
       </Button>
       <Button
@@ -134,7 +135,7 @@ export function Controls() {
         onClick={startMonitor}
         disabled={!selectedDeviceId || status.state === "connecting" || status.state === "scanning"}
       >
-        <Bluetooth className="size-4" aria-hidden="true" />
+        <Bluetooth className={css({ w: "4", h: "4" })} aria-hidden="true" />
         {status.state === "connecting" ? "接続中..." : status.state === "connected" ? "再接続" : "接続"}
       </Button>
       <Button
@@ -143,7 +144,7 @@ export function Controls() {
         onClick={stopMonitor}
         disabled={!selectedDeviceId}
       >
-        <Square className="size-4" aria-hidden="true" />
+        <Square className={css({ w: "4", h: "4" })} aria-hidden="true" />
         停止
       </Button>
     </div>

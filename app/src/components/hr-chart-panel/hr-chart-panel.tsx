@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { css, cx } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTime } from "@/lib/heart-rate";
@@ -7,18 +8,13 @@ import type { MetricPoint, TimeDomain } from "@/lib/heart-rate-types";
 
 const CHART_WIDTH = 720;
 const CHART_HEIGHT = 120;
-// 左はY軸ラベル、右は時刻ラベルがSVGの外へはみ出さないためのガター。
-// 左右を同じ幅にすることで、ヘッダー・統計の左右余白とも揃えられる。
-const PLOT_GUTTER_X = 30;
-const CHART_PADDING = { top: 10, right: PLOT_GUTTER_X, bottom: 22, left: PLOT_GUTTER_X };
+const CHART_PADDING = { top: 12, right: 0, bottom: 22, left: 0 };
 const PLOT_WIDTH = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
 const PLOT_HEIGHT = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
 const PLOT_BASELINE_Y = CHART_HEIGHT - CHART_PADDING.bottom;
 const X_TICK_INTERVAL_MS = 10_000;
 // 端の時刻ラベルがSVGからはみ出さないかを判定するための概算文字幅(6pxフォントの数字とコロン)。
 const LABEL_CHAR_WIDTH = 3.6;
-// プロットの左右ガターを割合で表し、ヘッダーと統計の余白をどの表示幅でもプロットの端に合わせる。
-const GUTTER_PERCENT = `${((PLOT_GUTTER_X / CHART_WIDTH) * 100).toFixed(4)}%`;
 // 境界をまたぐ曲線区間は窓外2点を参照し、その各値の平滑化にさらに2点必要になる。
 // この4点を残すことで、時間窓が次のサンプルへ進んでも境界付近の値と傾きを保つ。
 const BOUNDARY_NEIGHBOR_RADIUS = 4;
@@ -195,7 +191,7 @@ export function HrChartPanel({
   points,
   stats,
   // テーマのチャート色トークン。未定義の環境(Storybookなど)では従来色にフォールバックする。
-  color = "var(--chart-hr, #dc3e42)",
+  color = "var(--kdu-colors-chart-hr, #D43148)",
   smooth = true,
   timeDomain,
 }: HrChartPanelProps) {
@@ -205,31 +201,75 @@ export function HrChartPanel({
   const { areaPath, gridValues, hasPoints, path, timeTicks, xFor, yFor } = chartGeometry(points, smooth, timeDomain);
 
   return (
-    <Card className="min-w-0 shadow-none">
-      <CardContent className="flex flex-col gap-3">
+    <Card variant="elevated" className={css({ minW: "0" })}>
+      <CardContent className={css({ display: "flex", flexDirection: "column", gap: "3" })}>
         <Button
           type="button"
           variant="ghost"
-          className={`h-auto w-full justify-between hover:bg-transparent ${expanded ? "pb-3" : "py-0"}`}
-          style={{ paddingInline: GUTTER_PERCENT }}
+          className={cx(
+            css({
+              h: "auto",
+              w: "full",
+              px: "0",
+              justifyContent: "space-between",
+              _hover: { bg: "transparent" },
+            }),
+            expanded ? css({ pb: "2" }) : css({ py: "0" }),
+          )}
           onClick={() => setExpanded((current) => !current)}
           aria-expanded={expanded}
         >
-          <span className="flex items-center gap-1.5 text-xl font-semibold text-foreground">
+          <span
+            className={css({
+              display: "flex",
+              alignItems: "center",
+              gap: "1.5",
+              fontFamily: "display",
+              fontSize: "xl",
+              fontWeight: "semibold",
+              color: "fg.DEFAULT",
+            })}
+          >
             <ChevronDown
-              className={`size-5 text-muted-foreground transition-transform ${expanded ? "" : "-rotate-90"}`}
+              className={cx(
+                css({
+                  w: "20px",
+                  h: "20px",
+                  color: "fg.muted",
+                  transitionProperty: "transform",
+                  transitionDuration: "fast",
+                }),
+                !expanded && css({ transform: "rotate(-90deg)" }),
+              )}
               aria-hidden="true"
             />
             {title}
           </span>
-          <span className="text-lg font-bold" style={{ color }}>
+          <span
+            className={css({
+              fontFamily: "mono",
+              fontSize: "lg",
+              fontWeight: "bold",
+              fontVariantNumeric: "tabular-nums",
+            })}
+            style={{ color }}
+          >
             {current != null ? Math.round(current) : "--"}{" "}
-            <span className="text-sm font-normal text-secondary-foreground">{unit}</span>
+            <span
+              className={css({
+                fontFamily: "sans",
+                fontSize: "sm",
+                fontWeight: "normal",
+                color: "fg.secondary",
+              })}
+            >
+              {unit}
+            </span>
           </span>
         </Button>
         {expanded && (
           <svg
-            className="block h-auto w-full"
+            className={css({ display: "block", h: "auto", w: "full" })}
             viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
             role="img"
             aria-label={`${title}のリアルタイムグラフ`}
@@ -253,23 +293,46 @@ export function HrChartPanel({
             {hasPoints && (
               <>
                 {gridValues.map((value, index) => (
-                  <text
-                    key={`${value}-${index}`}
-                    className="fill-muted-foreground text-[6px]"
-                    x={CHART_PADDING.left - 6}
-                    y={yFor(value) + 3}
-                    textAnchor="end"
-                  >
-                    {value}
-                  </text>
+                  <g key={`${value}-${index}`}>
+                    <line
+                      x1={0}
+                      x2={CHART_WIDTH}
+                      y1={yFor(value)}
+                      y2={yFor(value)}
+                      className={css({ stroke: "border.subtle" })}
+                      strokeWidth="0.6"
+                      strokeDasharray={index === gridValues.length - 1 ? undefined : "2 3"}
+                    />
+                    <text
+                      className={css({
+                        fill: "fg.muted",
+                        fontSize: "6px",
+                        fontFamily: "mono",
+                        fontVariantNumeric: "tabular-nums",
+                      })}
+                      x={2}
+                      y={yFor(value) - 2}
+                      textAnchor="start"
+                    >
+                      {value}
+                    </text>
+                  </g>
                 ))}
                 <g clipPath={`url(#${clipId})`}>
                   <path d={areaPath} fill={`url(#${gradientId})`} />
                   <path
                     className={
                       smooth
-                        ? "fill-none stroke-[0.5] [stroke-linecap:round] [stroke-linejoin:round]"
-                        : "fill-none stroke-[0.7]"
+                        ? css({
+                            fill: "none",
+                            strokeWidth: "0.5",
+                            strokeLinecap: "round",
+                            strokeLinejoin: "round",
+                          })
+                        : css({
+                            fill: "none",
+                            strokeWidth: "0.7",
+                          })
                     }
                     d={path}
                     style={{ stroke: color }}
@@ -287,7 +350,12 @@ export function HrChartPanel({
               return (
                 <text
                   key={tick}
-                  className="fill-muted-foreground text-[6px]"
+                  className={css({
+                    fill: "fg.muted",
+                    fontSize: "6px",
+                    fontFamily: "mono",
+                    fontVariantNumeric: "tabular-nums",
+                  })}
                   x={centerX}
                   y={PLOT_BASELINE_Y + 14}
                   textAnchor="middle"
@@ -299,11 +367,37 @@ export function HrChartPanel({
           </svg>
         )}
         {expanded && (
-          <div className="grid grid-cols-3 gap-x-4 gap-y-2 pt-1" style={{ paddingInline: GUTTER_PERCENT }}>
+          <div
+            className={css({
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              columnGap: "4",
+              rowGap: "2",
+              pt: "1",
+            })}
+          >
             {STAT_LABELS.map(({ key, label }) => (
-              <div key={key} className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm text-secondary-foreground">{label}</span>
-                <span className="text-base font-medium text-foreground">{stats[key] ?? "--"}</span>
+              <div
+                key={key}
+                className={css({
+                  display: "flex",
+                  minW: "0",
+                  flexDirection: "column",
+                  gap: "0.5",
+                })}
+              >
+                <span className={css({ fontSize: "xs", color: "fg.secondary" })}>{label}</span>
+                <span
+                  className={css({
+                    fontFamily: "mono",
+                    fontSize: "md",
+                    fontWeight: "medium",
+                    fontVariantNumeric: "tabular-nums",
+                    color: "fg.DEFAULT",
+                  })}
+                >
+                  {stats[key] ?? "--"}
+                </span>
               </div>
             ))}
           </div>

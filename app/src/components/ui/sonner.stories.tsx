@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { toast } from "sonner";
+import { css } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "./sonner";
 
@@ -7,7 +8,7 @@ import { Toaster } from "./sonner";
 // 状態通知（useStatusToast）が出すトーストと同じ2種類を並べる。
 function ToasterDemo() {
   return (
-    <div className="flex gap-2">
+    <div className={css({ display: "flex", gap: "2" })}>
       <Button onClick={() => toast("Bluetooth 心拍センサーに接続しました。", { id: "demo-status" })}>
         通常のトースト
       </Button>

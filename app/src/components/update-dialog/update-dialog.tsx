@@ -1,5 +1,6 @@
 import { Download, RefreshCw } from "lucide-react";
 import { useAtomValue } from "jotai";
+import { css } from "@styled-system/css";
 import {
   Dialog,
   DialogContent,
@@ -39,14 +40,24 @@ export function UpdateDialog({ onInstall, onRestart, onDismiss }: UpdateDialogPr
         onInteractOutside={(e) => { if (isDownloading) e.preventDefault(); }}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {isDownloading ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
+          <DialogTitle className={css({ display: "flex", alignItems: "center", gap: "2" })}>
+            {isDownloading ? (
+              <RefreshCw
+                className={css({
+                  w: "4",
+                  h: "4",
+                  animation: "spin 1s linear infinite",
+                })}
+              />
+            ) : (
+              <Download className={css({ w: "4", h: "4" })} />
+            )}
             {stage === "available" && `新しいバージョン ${info?.version} が利用できます`}
             {stage === "downloading" && "アップデートをダウンロードしています…"}
             {stage === "ready" && "アップデートの準備ができました"}
             {stage === "error" && "アップデートに失敗しました"}
           </DialogTitle>
-          <DialogDescription className="whitespace-pre-wrap">
+          <DialogDescription className={css({ whiteSpace: "pre-wrap" })}>
             {stage === "available" && (info?.notes || "リリースノートはありません。")}
             {stage === "downloading" &&
               (progress === null ? "しばらくお待ちください。" : `${Math.round(progress * 100)}% 完了`)}

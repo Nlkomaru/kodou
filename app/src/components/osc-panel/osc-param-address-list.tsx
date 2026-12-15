@@ -1,4 +1,5 @@
 import { Radio } from "lucide-react";
+import { css } from "@styled-system/css";
 import { activeParamKeys, OSC_PARAM_META, type OscAddressMap, type OscParamKey } from "@/lib/osc";
 import { OscParamAddressCard } from "./osc-param-address-card";
 import { SectionHeading } from "./section-heading";
@@ -15,9 +16,15 @@ export function OscParamAddressList({ addresses, onAdd, onRemove }: OscParamAddr
   const activeCount = activeParamKeys(addresses).length;
 
   return (
-    <section className="grid gap-2.5">
+    <section className={css({ display: "grid", gap: "2.5" })}>
       <SectionHeading icon={Radio} label="送信パラメータ" count={activeCount} />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div
+        className={css({
+          display: "grid",
+          gap: "2",
+          sm: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+        })}
+      >
         {OSC_PARAM_META.map((meta) => (
           <OscParamAddressCard
             key={meta.key}
