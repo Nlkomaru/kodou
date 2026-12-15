@@ -18,8 +18,14 @@ jobs:
       - name: Setup vp
         uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: "26"
+          node-version-file: docs/.node-version
           cache: true
+
+      - name: Check
+        run: pnpm --dir docs run check:ci
+
+      - name: Typecheck
+        run: pnpm --dir docs run typecheck
 
       - name: Build docs
         run: pnpm --dir docs build

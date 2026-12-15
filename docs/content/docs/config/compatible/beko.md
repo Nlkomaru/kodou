@@ -10,7 +10,7 @@ Kodou は既定で `/avatar/parameters/VRCOSC/Heartrate/...` へ送信するた�
 
 心拍データを送るには、アプリの OSC 画面で「送信を有効化」をオンにしてください。
 
-送信されるパラメータの対応表は [VRCOSC との互換性](/docs/config/compatible/osc) を参照してください。
+送信されるパラメータの対応表は [VRCOSC との互換性](/config/compatible/osc) を参照してください。
 
 :::warn
 Kodou はべこのみせ様の公式サポート対象ではありません。

@@ -1,15 +1,15 @@
 # Dependencies
 node_modules/
 
-# Build output
-.next/
+# Build output (公開するのは out/ のみ)
 out/
+dist/
+.output/
 
 # Generated source
 .source/
-
-# Generated docs (CI-generated)
-public/dokka/
+.tanstack/
+styled-system/
 
 # IDE
 .idea/
@@ -21,5 +21,5 @@ Thumbs.db
 
 # Environment
 .env
-.env.local
-.env.production.local
+.env.*
+!.env.schema

@@ -5,7 +5,7 @@ description: OSC 経由で VRChat に送信される Avatar Parameter の一覧
 
 このページでは、Kodou が送信できる OSC パラメータを整理します。
 
-**どのパラメータをどのアドレスへ送るかは、[設定ファイル](/docs/config/config-file) の `compatibility` セクションが決めます。**
+**どのパラメータをどのアドレスへ送るかは、[設定ファイル](/config/config-file) の `compatibility` セクションが決めます。**
 既定のアドレスは VRCOSC 互換で、VRCOSC に対応するものが無いパラメータは Kodou 標準アドレス `/avatar/parameters/Kodou/...` を使います。
 
 参考実装として、VRCOSC の [`HeartrateModule.cs`](https://github.com/VolcanicArts/VRCOSC/blob/7e5fa96c981a23e2a8b78ac4501bf2fa4deb223c/VRCOSC.App/SDK/Modules/Heartrate/HeartrateModule.cs) を確認しています。
@@ -31,7 +31,7 @@ VRChat の Avatar Parameter OSC は通常 `127.0.0.1:9000` で待ち受けます
 ## パラメータ一覧
 
 下表の「Kodou アドレス」は、`compatibility` セクションで別のアドレスを指定しなかった場合に使われる Kodou 標準アドレスです。
-既定で VRCOSC のアドレスへ送るパラメータは、[設定ファイル](/docs/config/config-file#既定のアドレス) の表を参照してください。
+既定で VRCOSC のアドレスへ送るパラメータは、[設定ファイル](/config/config-file#既定のアドレス) の表を参照してください。
 
 「設定キー」が `compatibility` セクションに書くキー名です。
 

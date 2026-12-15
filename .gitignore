@@ -14,7 +14,11 @@ CLAUDE.md
 # Docs build output
 docs/.next/
 docs/out/
+docs/dist/
+docs/.output/
 docs/.source/
+docs/.tanstack/
+docs/styled-system/
 docs/public/dokka/
 
 # Tauri/Cargo generated output

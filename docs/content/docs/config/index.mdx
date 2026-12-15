@@ -3,7 +3,7 @@ title: 設定
 description: Kodou の設定項目と既定値の一覧
 ---
 
-OSC の設定は [設定ファイル `config.conf`](/docs/config/config-file) にまとまっています。アプリの **OSCパネル** から直接編集でき、変更内容は `config.conf` に保存されます。再起動は不要です。
+OSC の設定は [設定ファイル `config.conf`](/config/config-file) にまとまっています。アプリの **OSCパネル** から直接編集でき、変更内容は `config.conf` に保存されます。再起動は不要です。
 `config.conf` は初回起動時に自動生成されます。ファイルを直接編集した場合は再起動で反映されます。
 
 VRChat 側でも OSC を有効にする必要があります（ラジアルメニュー → Options → OSC → Enabled）。
@@ -55,7 +55,7 @@ Bluetooth の一時的な切断や、計測中のアプリ終了は停止状態�
 既定のアドレスは VRCOSC 互換で、VRCOSC に対応するものが無いパラメータは Kodou 標準アドレス `/avatar/parameters/Kodou/...` を使います。
 1つのパラメータに複数のアドレスを書けば、同じ値を複数のギミックへ同時に送れます。
 
-書式と既定値の一覧は [設定ファイル](/docs/config/config-file#compatibility-セクション) を、各パラメータのアドレスと型は [送信される情報](/docs/osc) を参照してください。
+書式と既定値の一覧は [設定ファイル](/config/config-file#compatibility-セクション) を、各パラメータのアドレスと型は [送信される情報](/osc) を参照してください。
 
 ## 心拍値の変換
 
@@ -72,14 +72,14 @@ Bluetooth の一時的な切断や、計測中のアプリ終了は停止状態�
 | 項目 | 既定値 | 説明 |
 | --- | --- | --- |
 | `osc.beatPulseMs` | `120` | `BeatPulse` を `true` にしてから `false` へ戻すまでの時間（ms）。次の拍に被らないよう、拍周期の1/4と120msの小さい方が使われます |
-| `osc.rrTwitchThresholdMs` | `50` | 連続する [RR間隔](/docs/metrics/rr-interval) の差がこの値を超えたときに `RRTwitchUp` / `RRTwitchDown` を発火させます |
+| `osc.rrTwitchThresholdMs` | `50` | 連続する [RR間隔](/metrics/rr-interval) の差がこの値を超えたときに `RRTwitchUp` / `RRTwitchDown` を発火させます |
 
 ## 他ツール向けアバターへの対応
 
 VRCOSC 向けに作られたアバターは、既定の設定のまま動作します。
 その他のギミックに合わせたい場合は、`compatibility` セクションでアドレスを書き換えてください。
 
-詳細は [互換性](/docs/config/compatible/osc) を参照してください。
+詳細は [互換性](/config/compatible/osc) を参照してください。
 
 ## 再接続
 
@@ -90,4 +90,4 @@ VRCOSC 向けに作られたアバターは、既定の設定のまま動作し�
 ## 記録
 
 デバイスに接続すると、心拍データの記録が自動で始まります。設定項目はありません。
-保存先とファイル名の規則は [記録](/docs/implementation#5-記録) を参照してください。
+保存先とファイル名の規則は [記録](/implementation#5-記録) を参照してください。
