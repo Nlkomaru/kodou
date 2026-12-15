@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createStore, Provider } from "jotai";
+import { css } from "@styled-system/css";
 import type { HeartRateDevice } from "@/lib/heart-rate-types";
 import { devicesAtom, selectedDeviceIdAtom } from "@/state/heart-rate";
 import { DevicePicker } from "./device-picker";
@@ -36,7 +37,7 @@ export const ManyDevices: Story = {
   decorators: [
     (Story) => (
       <Provider store={makeStore(devices, "dev-9")}>
-        <div className="w-[28rem] p-6">
+        <div className={css({ w: "28rem", p: "6" })}>
           <Story />
         </div>
       </Provider>
@@ -49,7 +50,7 @@ export const NoDevices: Story = {
   decorators: [
     (Story) => (
       <Provider store={makeStore([], "")}>
-        <div className="w-[28rem] p-6">
+        <div className={css({ w: "28rem", p: "6" })}>
           <Story />
         </div>
       </Provider>

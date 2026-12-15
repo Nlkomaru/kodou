@@ -25,3 +25,6 @@ dist-ssr
 
 # Storybook build output
 storybook-static
+
+# Panda CSS generated output
+styled-system

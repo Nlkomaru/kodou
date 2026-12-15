@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { css } from "@styled-system/css";
 import { Sidebar } from "./sidebar";
 
 const meta = {
@@ -9,7 +10,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div style={{ height: "720px", display: "flex" }}>
+      <div className={css({ h: "720px", display: "flex" })}>
         <Story />
       </div>
     ),

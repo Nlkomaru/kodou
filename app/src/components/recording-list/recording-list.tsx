@@ -1,4 +1,5 @@
 import { Activity, ChartColumn, Circle, FileText, FolderOpen, Play, Square } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { RecordingFile } from "@/lib/heart-rate-types";
@@ -38,10 +39,28 @@ export function RecordingList({
 }: RecordingListProps) {
   if (recordings.length === 0) {
     return (
-      <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl bg-muted/40 p-8 text-center">
-        <ChartColumn className="size-8 text-muted-foreground" aria-hidden="true" />
-        <p className="text-sm font-medium text-secondary-foreground">まだ記録がありません。</p>
-        <p className="text-xs text-muted-foreground">
+      <div
+        className={css({
+          display: "flex",
+          minH: "256px",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "3",
+          rounded: "panel",
+          borderWidth: "thin",
+          borderStyle: "solid",
+          borderColor: "border.subtle",
+          bg: "bg.panel",
+          p: "8",
+          textAlign: "center",
+        })}
+      >
+        <ChartColumn className={css({ w: "32px", h: "32px", color: "fg.muted" })} aria-hidden="true" />
+        <p className={css({ fontSize: "sm", fontWeight: "medium", color: "fg.secondary" })}>
+          まだ記録がありません。
+        </p>
+        <p className={css({ fontSize: "xs", color: "fg.muted" })}>
           心拍センサーへ接続すると、Parquetファイルとして自動で記録されます。
         </p>
       </div>
@@ -49,13 +68,16 @@ export function RecordingList({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "5" })}>
       {groupRecordingsByDate(recordings).map((group) => (
-        <section key={group.date} className="flex flex-col gap-2">
-          <h2 className="text-xs font-medium text-muted-foreground">
+        <section
+          key={group.date}
+          className={css({ display: "flex", flexDirection: "column", gap: "2" })}
+        >
+          <h2 className={css({ fontSize: "xs", fontWeight: "medium", color: "fg.muted" })}>
             {formatRecordingDate(group.date)}
           </h2>
-          <ul className="flex flex-col gap-1.5">
+          <ul className={css({ display: "flex", flexDirection: "column", gap: "2" })}>
             {group.recordings.map((recording) => (
               <RecordingRow
                 key={recording.path}
@@ -97,13 +119,43 @@ function RecordingRow({
   const { summary } = recording;
 
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-muted/40 px-6 py-4">
-      <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium text-secondary-foreground">
+    <li
+      className={css({
+        display: "flex",
+        alignItems: "center",
+        gap: "3",
+        rounded: "panel",
+        borderWidth: "thin",
+        borderStyle: "solid",
+        borderColor: "border.subtle",
+        bg: "bg.panel",
+        px: "6",
+        py: "4",
+        transitionProperty: "border-color, background-color",
+        transitionDuration: "fast",
+        _hover: {
+          borderColor: "border.interactive",
+        },
+      })}
+    >
+      <FileText
+        className={css({ w: "16px", h: "16px", flexShrink: 0, color: "fg.muted" })}
+        aria-hidden="true"
+      />
+      <div className={css({ display: "flex", minW: "0", flexDirection: "column", gap: "0.5" })}>
+        <span
+          className={css({
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontSize: "sm",
+            fontWeight: "medium",
+            color: "fg.DEFAULT",
+          })}
+        >
           {recording.name}
         </span>
-        <span className="text-xs text-muted-foreground">
+        <span className={css({ fontFamily: "mono", fontSize: "xs", color: "fg.muted" })}>
           {/* 記録中のファイルは中身を読めないので、時間帯の代わりに最終更新時刻を出す。 */}
           {summary
             ? formatRecordingRange(summary.startedAtMs, summary.endedAtMs)
@@ -112,17 +164,34 @@ function RecordingRow({
           {formatFileSize(recording.sizeBytes)}
         </span>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-3">
+      <div
+        className={css({
+          ml: "auto",
+          display: "flex",
+          flexShrink: 0,
+          alignItems: "center",
+          gap: "3",
+        })}
+      >
         {summary && (
-          <dl className="flex items-end gap-3">
+          <dl className={css({ display: "flex", alignItems: "flex-end", gap: "3" })}>
             <BpmStat label="最小" value={summary.minBpm} />
             <BpmStat label="平均" value={summary.meanBpm} />
             <BpmStat label="最大" value={summary.maxBpm} />
           </dl>
         )}
         {isRecording && (
-          <Badge variant="secondary" className="gap-1.5">
-            <Circle className="size-2 animate-pulse fill-red-500 text-red-500" aria-hidden="true" />
+          <Badge variant="destructive" className={css({ gap: "1.5" })}>
+            <Circle
+              className={css({
+                w: "8px",
+                h: "8px",
+                fill: "status.danger.dot",
+                color: "status.danger.dot",
+                animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+              })}
+              aria-hidden="true"
+            />
             記録中
           </Badge>
         )}
@@ -167,9 +236,19 @@ function RecordingRow({
 // BPMの最小・平均・最大を1つ分表示する。
 function BpmStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col items-center">
-      <dt className="text-[0.625rem] leading-3 text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium tabular-nums text-secondary-foreground">
+    <div className={css({ display: "flex", flexDirection: "column", alignItems: "center" })}>
+      <dt className={css({ fontSize: "2xs", lineHeight: "tight", color: "fg.muted" })}>
+        {label}
+      </dt>
+      <dd
+        className={css({
+          fontFamily: "mono",
+          fontSize: "sm",
+          fontWeight: "medium",
+          fontVariantNumeric: "tabular-nums",
+          color: "fg.DEFAULT",
+        })}
+      >
         {formatBpm(value)}
       </dd>
     </div>

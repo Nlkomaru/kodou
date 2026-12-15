@@ -1,3 +1,4 @@
+import { css } from "@styled-system/css";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
@@ -10,12 +11,25 @@ export type OscEnableToggleProps = {
 export function OscEnableToggle({ checked, onCheckedChange }: OscEnableToggleProps) {
   return (
     <Label
-      className={
-        "flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold transition-colors " +
-        (checked
-          ? "border-primary/30 bg-primary/10 text-foreground"
-          : "border-border bg-muted/40 text-muted-foreground")
-      }
+      className={css({
+        display: "flex",
+        flexShrink: 0,
+        alignItems: "center",
+        gap: "2",
+        rounded: "pill",
+        borderWidth: "thin",
+        borderStyle: "solid",
+        px: "3",
+        py: "1.5",
+        fontSize: "sm",
+        fontWeight: "bold",
+        cursor: "pointer",
+        transitionProperty: "background-color, border-color, color",
+        transitionDuration: "fast",
+        borderColor: checked ? "brand.border" : "border",
+        bg: checked ? "brand.surface" : "bg.subtle",
+        color: checked ? "fg" : "fg.muted",
+      })}
     >
       <Switch checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
       送信を有効化

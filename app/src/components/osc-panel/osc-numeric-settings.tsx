@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OscSettings } from "@/lib/osc";
@@ -23,24 +24,38 @@ const NUMERIC_FIELDS: { key: keyof OscSettings; label: string; min?: number }[] 
 // OSC送信の数値パラメータ群。値の保持は行わず、変更を親へ通知するだけにする。
 export function OscNumericSettings({ settings, onChange }: OscNumericSettingsProps) {
   return (
-    <section className="grid gap-2">
+    <section className={css({ display: "grid", gap: "2" })}>
       <SectionHeading icon={Info} label="数値設定" />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div
+        className={css({
+          display: "grid",
+          gap: "2",
+          sm: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+        })}
+      >
         {NUMERIC_FIELDS.map((field) => (
-          <div key={field.key} className="flex items-center gap-2">
-            <Label className="shrink-0 text-xs text-muted-foreground">{field.label}</Label>
+          <div key={field.key} className={css({ display: "flex", alignItems: "center", gap: "2" })}>
+            <Label
+              className={css({
+                flexShrink: 0,
+                fontSize: "xs",
+                color: "fg.muted",
+              })}
+            >
+              {field.label}
+            </Label>
             <Input
+              size="sm"
               type="number"
               min={field.min}
               value={settings[field.key] as number}
               onChange={(e) => onChange(field.key, e.target.value)}
-              className="h-8 text-xs"
             />
           </div>
         ))}
       </div>
       {/* 0 が「無効」を意味することは値だけでは伝わらないため、補足を添える。 */}
-      <p className="text-xs text-muted-foreground">
+      <p className={css({ fontSize: "xs", color: "fg.muted" })}>
         自動停止: BLE切断からこの秒数だけ再接続できないとモニタリングを停止します。0 で無効（無限に再接続）。
       </p>
     </section>

@@ -1,3 +1,4 @@
+import { css } from "@styled-system/css";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Controls } from "./controls";
 import { DevicePicker } from "./device-picker";
@@ -6,21 +7,21 @@ import { ThemeSelector } from "./theme-selector";
 
 export function SettingsPage() {
   return (
-    <div className="flex flex-col gap-4">
-      <Card className="shadow-none">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
+      <Card variant="elevated">
         <CardHeader>
           <CardTitle>デバイス接続</CardTitle>
           <CardDescription>
             接続したデバイスは記憶され、次回起動時の自動接続に使われます。自動接続の設定は「起動時」で変更できます。
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
           <DevicePicker />
           <Controls />
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card variant="elevated">
         <CardHeader>
           <CardTitle>起動時</CardTitle>
           <CardDescription>
@@ -32,7 +33,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-none">
+      <Card variant="elevated">
         <CardHeader>
           <CardTitle>テーマ</CardTitle>
           <CardDescription>

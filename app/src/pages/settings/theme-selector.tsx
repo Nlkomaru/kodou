@@ -1,4 +1,5 @@
 import { useAtom } from "jotai";
+import { css } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
 import { type ThemePreference } from "@/lib/theme";
 import { themePreferenceAtom } from "@/state/theme";
@@ -14,8 +15,12 @@ export function ThemeSelector() {
   const [preference, setPreference] = useAtom(themePreferenceAtom);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="テーマ" className="flex flex-wrap gap-2">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "2" })}>
+      <div
+        role="radiogroup"
+        aria-label="テーマ"
+        className={css({ display: "flex", flexWrap: "wrap", gap: "2" })}
+      >
         {THEME_OPTIONS.map((option) => {
           const selected = preference === option.value;
           return (
@@ -33,7 +38,9 @@ export function ThemeSelector() {
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">システムを選ぶとOSの設定に追従します。</p>
+      <p className={css({ fontSize: "xs", color: "fg.muted" })}>
+        システムを選ぶとOSの設定に追従します。
+      </p>
     </div>
   );
 }

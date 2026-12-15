@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { css } from "@styled-system/css";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import { UpdateDialog } from "@/components/update-dialog/update-dialog";
 import { Toaster } from "@/components/ui/sonner";
@@ -25,12 +26,20 @@ function App() {
   const [page, setPage] = useState("dashboard");
 
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
+    <div
+      className={css({
+        display: "flex",
+        h: "100vh",
+        flexDirection: "column",
+        bg: "bg.canvas",
+        color: "fg.DEFAULT",
+      })}
+    >
       {/* 更新通知はモーダルで前面に出して見落としを防ぐ。 */}
       <UpdateDialog onInstall={installUpdate} onRestart={restartApp} onDismiss={dismissUpdate} />
-      <div className="flex min-h-0 flex-1">
+      <div className={css({ display: "flex", minH: "0", flex: "1" })}>
         <AppSidebar activeItem={page} onNavigate={setPage} />
-        <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        <main className={css({ minW: "0", flex: "1", overflowY: "auto", p: "6" })}>
           {page === "dashboard" && <DashboardPage />}
           {page === "history" && <HistoryPage />}
           {page === "osc" && <OscPage />}

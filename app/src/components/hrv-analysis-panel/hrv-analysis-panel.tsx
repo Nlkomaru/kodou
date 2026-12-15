@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { css, cx } from "@styled-system/css";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,7 +11,6 @@ import type {
   HrvTimelinePoint,
   PsdPoint,
 } from "@/lib/hrv-frequency";
-import { cn } from "@/lib/utils";
 
 export type HrvAnalysisPanelProps = {
   analysis: HrvFrequencyAnalysis;
@@ -23,7 +23,7 @@ export type HrvAnalysisPanelProps = {
 // 信頼度バッジの表示ラベルとテーマ対応スタイル
 const CONFIDENCE_BADGE_MAP: Record<
   HrvConfidence,
-  { label: string; variant: "secondary" | "outline" | "default"; className?: string }
+  { label: string; variant: "secondary" | "warning" | "info" | "success" }
 > = {
   insufficient: {
     label: "収集中",
@@ -31,21 +31,15 @@ const CONFIDENCE_BADGE_MAP: Record<
   },
   low: {
     label: "暫定",
-    variant: "outline",
-    className:
-      "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-300",
+    variant: "warning",
   },
   medium: {
     label: "標準",
-    variant: "outline",
-    className:
-      "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:border-sky-400/40 dark:bg-sky-400/15 dark:text-sky-300",
+    variant: "info",
   },
   high: {
     label: "高精度",
-    variant: "outline",
-    className:
-      "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-400/15 dark:text-emerald-300",
+    variant: "success",
   },
 };
 
@@ -55,7 +49,7 @@ const RECOMMENDED_DURATION_SEC = 300;
 // PSDグラフのSVG座標系定義
 const PSD_WIDTH = 720;
 const PSD_HEIGHT = 170;
-const PSD_PADDING = { top: 14, right: 20, bottom: 26, left: 46 };
+const PSD_PADDING = { top: 14, right: 0, bottom: 26, left: 0 };
 const PSD_PLOT_WIDTH = PSD_WIDTH - PSD_PADDING.left - PSD_PADDING.right;
 const PSD_PLOT_HEIGHT = PSD_HEIGHT - PSD_PADDING.top - PSD_PADDING.bottom;
 const PSD_BASELINE_Y = PSD_HEIGHT - PSD_PADDING.bottom;
@@ -69,31 +63,34 @@ const PSD_BANDS = [
     label: "VLF (0.0033–0.04 Hz)",
     fromHz: 0.0033,
     toHz: 0.04,
-    rectClass: "fill-stone-500/12 dark:fill-stone-400/15",
-    dotClass: "bg-stone-400 dark:bg-stone-500",
+    rectClass: css({ fill: "chart.vlf" }),
+    rectOpacity: 0.14,
+    dotClass: css({ bg: "chart.vlf" }),
   },
   {
     key: "lf",
     label: "LF (0.04–0.15 Hz)",
     fromHz: 0.04,
     toHz: 0.15,
-    rectClass: "fill-amber-500/15 dark:fill-amber-400/18",
-    dotClass: "bg-amber-500 dark:bg-amber-400",
+    rectClass: css({ fill: "chart.lf" }),
+    rectOpacity: 0.16,
+    dotClass: css({ bg: "chart.lf" }),
   },
   {
     key: "hf",
     label: "HF (0.15–0.40 Hz)",
     fromHz: 0.15,
     toHz: 0.4,
-    rectClass: "fill-sky-500/15 dark:fill-sky-400/18",
-    dotClass: "bg-sky-500 dark:bg-sky-400",
+    rectClass: css({ fill: "chart.hf" }),
+    rectOpacity: 0.16,
+    dotClass: css({ bg: "chart.hf" }),
   },
 ] as const;
 
 // LF/HF タイムライングラフのSVG座標系定義
 const TIMELINE_WIDTH = 720;
 const TIMELINE_HEIGHT = 130;
-const TIMELINE_PADDING = { top: 14, right: 20, bottom: 24, left: 46 };
+const TIMELINE_PADDING = { top: 14, right: 0, bottom: 24, left: 0 };
 const TIMELINE_PLOT_WIDTH = TIMELINE_WIDTH - TIMELINE_PADDING.left - TIMELINE_PADDING.right;
 const TIMELINE_PLOT_HEIGHT = TIMELINE_HEIGHT - TIMELINE_PADDING.top - TIMELINE_PADDING.bottom;
 const TIMELINE_BASELINE_Y = TIMELINE_HEIGHT - TIMELINE_PADDING.bottom;
@@ -164,15 +161,41 @@ function PsdChart({ psd }: PsdChartProps) {
   const yTicks = [0, maxPower / 2, maxPower];
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-secondary-foreground">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "2" })}>
+      <div
+        className={css({
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "2",
+        })}
+      >
+        <span className={css({ fontSize: "xs", fontWeight: "medium", color: "fg.secondary" })}>
           パワースペクトル密度 (PSD)
         </span>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+        <div
+          className={css({
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "3",
+            fontSize: "2xs",
+            color: "fg.muted",
+          })}
+        >
           {PSD_BANDS.map((band) => (
-            <span key={band.key} className="inline-flex items-center gap-1.5">
-              <span className={cn("inline-block size-2 rounded-full", band.dotClass)} aria-hidden="true" />
+            <span
+              key={band.key}
+              className={css({ display: "inline-flex", alignItems: "center", gap: "1.5" })}
+            >
+              <span
+                className={cx(
+                  css({ display: "inline-block", w: "8px", h: "8px", rounded: "pill" }),
+                  band.dotClass,
+                )}
+                aria-hidden="true"
+              />
               {band.label}
             </span>
           ))}
@@ -180,15 +203,23 @@ function PsdChart({ psd }: PsdChartProps) {
       </div>
 
       <svg
-        className="block h-auto w-full"
+        className={css({ display: "block", h: "auto", w: "full" })}
         viewBox={`0 0 ${PSD_WIDTH} ${PSD_HEIGHT}`}
         role="img"
         aria-label="HRVパワースペクトル密度グラフ (0.00 - 0.50 Hz)"
       >
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" className="[stop-color:var(--primary)]" stopOpacity="0.32" />
-            <stop offset="100%" className="[stop-color:var(--primary)]" stopOpacity="0.02" />
+            <stop
+              offset="0%"
+              style={{ stopColor: "var(--kdu-colors-brand-solid, #D43148)" }}
+              stopOpacity="0.32"
+            />
+            <stop
+              offset="100%"
+              style={{ stopColor: "var(--kdu-colors-brand-solid, #D43148)" }}
+              stopOpacity="0.02"
+            />
           </linearGradient>
           <clipPath id={clipId}>
             <rect
@@ -212,6 +243,7 @@ function PsdChart({ psd }: PsdChartProps) {
               width={Math.max(0, x2 - x1)}
               height={PSD_PLOT_HEIGHT}
               className={band.rectClass}
+              fillOpacity={band.rectOpacity}
             />
           );
         })}
@@ -226,15 +258,20 @@ function PsdChart({ psd }: PsdChartProps) {
                 x2={PSD_WIDTH - PSD_PADDING.right}
                 y1={y}
                 y2={y}
-                className="stroke-border/60"
+                className={css({ stroke: "border.subtle" })}
                 strokeWidth="0.7"
                 strokeDasharray={idx === 0 ? undefined : "3 3"}
               />
               <text
-                x={PSD_PADDING.left - 6}
-                y={y + 3}
-                textAnchor="end"
-                className="fill-muted-foreground text-[9px] tabular-nums"
+                x={4}
+                y={y - 3}
+                textAnchor="start"
+                className={css({
+                  fill: "fg.muted",
+                  fontSize: "9px",
+                  fontFamily: "mono",
+                  fontVariantNumeric: "tabular-nums",
+                })}
               >
                 {formatAxisPower(val)}
               </text>
@@ -252,7 +289,7 @@ function PsdChart({ psd }: PsdChartProps) {
                 x2={x}
                 y1={PSD_PADDING.top}
                 y2={PSD_BASELINE_Y}
-                className="stroke-border"
+                className={css({ stroke: "border.DEFAULT" })}
                 strokeWidth="0.8"
                 strokeDasharray="2 3"
               />
@@ -260,7 +297,12 @@ function PsdChart({ psd }: PsdChartProps) {
                 x={x}
                 y={PSD_BASELINE_Y + 15}
                 textAnchor="middle"
-                className="fill-muted-foreground text-[10px] tabular-nums"
+                className={css({
+                  fill: "fg.muted",
+                  fontSize: "10px",
+                  fontFamily: "mono",
+                  fontVariantNumeric: "tabular-nums",
+                })}
               >
                 {freq.toFixed(2)} Hz
               </text>
@@ -273,7 +315,12 @@ function PsdChart({ psd }: PsdChartProps) {
           x={PSD_PADDING.left}
           y={PSD_BASELINE_Y + 15}
           textAnchor="start"
-          className="fill-muted-foreground text-[10px] tabular-nums"
+          className={css({
+            fill: "fg.muted",
+            fontSize: "10px",
+            fontFamily: "mono",
+            fontVariantNumeric: "tabular-nums",
+          })}
         >
           0.00
         </text>
@@ -281,7 +328,12 @@ function PsdChart({ psd }: PsdChartProps) {
           x={PSD_WIDTH - PSD_PADDING.right}
           y={PSD_BASELINE_Y + 15}
           textAnchor="end"
-          className="fill-muted-foreground text-[10px] tabular-nums"
+          className={css({
+            fill: "fg.muted",
+            fontSize: "10px",
+            fontFamily: "mono",
+            fontVariantNumeric: "tabular-nums",
+          })}
         >
           0.50 Hz
         </text>
@@ -292,7 +344,7 @@ function PsdChart({ psd }: PsdChartProps) {
             <path d={areaPath} fill={`url(#${gradientId})`} />
             <path
               d={linePath}
-              className="fill-none stroke-primary"
+              className={css({ fill: "none", stroke: "brand.solid" })}
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -330,18 +382,18 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
   const midMs = startMs + spanMs / 2;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-secondary-foreground">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "2" })}>
+      <div className={css({ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2" })}>
+        <span className={css({ fontSize: "xs", fontWeight: "medium", color: "fg.secondary" })}>
           LF / HF 推移タイムライン
         </span>
-        <span className="text-[11px] text-muted-foreground">
+        <span className={css({ fontSize: "2xs", color: "fg.muted" })}>
           {timeline.length} 区間（5分窓 / 1分ステップ）
         </span>
       </div>
 
       <svg
-        className="block h-auto w-full"
+        className={css({ display: "block", h: "auto", w: "full" })}
         viewBox={`0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}`}
         role="img"
         aria-label="LF/HF比の時系列推移グラフ"
@@ -355,15 +407,20 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
                 x2={TIMELINE_WIDTH - TIMELINE_PADDING.right}
                 y1={y}
                 y2={y}
-                className="stroke-border/60"
+                className={css({ stroke: "border.subtle" })}
                 strokeWidth="0.7"
                 strokeDasharray={idx === 0 ? undefined : "3 3"}
               />
               <text
-                x={TIMELINE_PADDING.left - 6}
-                y={y + 3}
-                textAnchor="end"
-                className="fill-muted-foreground text-[9px] tabular-nums"
+                x={4}
+                y={y - 3}
+                textAnchor="start"
+                className={css({
+                  fill: "fg.muted",
+                  fontSize: "9px",
+                  fontFamily: "mono",
+                  fontVariantNumeric: "tabular-nums",
+                })}
               >
                 {val.toFixed(1)}
               </text>
@@ -378,7 +435,8 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
             x2={TIMELINE_WIDTH - TIMELINE_PADDING.right}
             y1={yForRatio(1.0)}
             y2={yForRatio(1.0)}
-            className="stroke-amber-500/45 dark:stroke-amber-400/45"
+            className={css({ stroke: "chart.lf" })}
+            strokeOpacity="0.55"
             strokeWidth="1"
             strokeDasharray="4 4"
           />
@@ -387,7 +445,7 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
         <polyline
           fill="none"
           points={polylinePoints}
-          className="stroke-primary"
+          className={css({ stroke: "brand.solid" })}
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -399,7 +457,7 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
             cx={xForTime(pt.timestampMs)}
             cy={yForRatio(pt.lfHfRatio)}
             r="2.6"
-            className="fill-primary"
+            className={css({ fill: "brand.solid" })}
           />
         ))}
 
@@ -408,7 +466,12 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
           x={TIMELINE_PADDING.left}
           y={TIMELINE_BASELINE_Y + 14}
           textAnchor="start"
-          className="fill-muted-foreground text-[10px] tabular-nums"
+          className={css({
+            fill: "fg.muted",
+            fontSize: "10px",
+            fontFamily: "mono",
+            fontVariantNumeric: "tabular-nums",
+          })}
         >
           {formatTime(startMs)}
         </text>
@@ -417,7 +480,12 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
             x={TIMELINE_PADDING.left + TIMELINE_PLOT_WIDTH / 2}
             y={TIMELINE_BASELINE_Y + 14}
             textAnchor="middle"
-            className="fill-muted-foreground text-[10px] tabular-nums"
+            className={css({
+              fill: "fg.muted",
+              fontSize: "10px",
+              fontFamily: "mono",
+              fontVariantNumeric: "tabular-nums",
+            })}
           >
             {formatTime(midMs)}
           </text>
@@ -426,7 +494,12 @@ function LfHfTimelineChart({ timeline }: TimelineChartProps) {
           x={TIMELINE_WIDTH - TIMELINE_PADDING.right}
           y={TIMELINE_BASELINE_Y + 14}
           textAnchor="end"
-          className="fill-muted-foreground text-[10px] tabular-nums"
+          className={css({
+            fill: "fg.muted",
+            fontSize: "10px",
+            fontFamily: "mono",
+            fontVariantNumeric: "tabular-nums",
+          })}
         >
           {formatTime(endMs)}
         </text>
@@ -443,12 +516,42 @@ type MetricTileProps = {
 
 function MetricTile({ label, value, subValue }: MetricTileProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/45 px-3 py-2.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="flex items-baseline gap-1.5">
-        <span className="text-base font-semibold tabular-nums text-foreground">{value}</span>
+    <div
+      className={css({
+        display: "flex",
+        minW: "0",
+        flexDirection: "column",
+        gap: "0.5",
+        rounded: "item",
+        bg: "bg.subtle",
+        px: "3",
+        py: "2.5",
+      })}
+    >
+      <span className={css({ fontSize: "xs", color: "fg.muted" })}>{label}</span>
+      <div className={css({ display: "flex", alignItems: "baseline", gap: "1.5" })}>
+        <span
+          className={css({
+            fontFamily: "mono",
+            fontSize: "md",
+            fontWeight: "semibold",
+            fontVariantNumeric: "tabular-nums",
+            color: "fg.DEFAULT",
+          })}
+        >
+          {value}
+        </span>
         {subValue && (
-          <span className="text-xs tabular-nums text-secondary-foreground">{subValue}</span>
+          <span
+            className={css({
+              fontFamily: "mono",
+              fontSize: "xs",
+              fontVariantNumeric: "tabular-nums",
+              color: "fg.secondary",
+            })}
+          >
+            {subValue}
+          </span>
         )}
       </div>
     </div>
@@ -472,25 +575,58 @@ export function HrvAnalysisPanel({
   const progressPercent = Math.min(100, Math.max(0, (analysis.durationSec / MIN_DURATION_SEC) * 100));
 
   const headerContent = (
-    <div className="flex w-full items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2">
+    <div
+      className={css({
+        display: "flex",
+        w: "full",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "3",
+      })}
+    >
+      <div className={css({ display: "flex", minW: "0", alignItems: "center", gap: "2" })}>
         {collapsible && (
           <ChevronDown
-            className={cn(
-              "size-5 shrink-0 text-muted-foreground transition-transform",
-              !isExpanded && "-rotate-90",
+            className={cx(
+              css({
+                w: "20px",
+                h: "20px",
+                flexShrink: 0,
+                color: "fg.muted",
+                transitionProperty: "transform",
+                transitionDuration: "fast",
+              }),
+              !isExpanded && css({ transform: "rotate(-90deg)" }),
             )}
             aria-hidden="true"
           />
         )}
-        <span className="truncate text-lg font-semibold text-foreground">{title}</span>
-        <Badge variant={badge.variant} className={badge.className}>
-          {badge.label}
-        </Badge>
+        <span
+          className={css({
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontFamily: "display",
+            fontSize: "lg",
+            fontWeight: "semibold",
+            color: "fg.DEFAULT",
+          })}
+        >
+          {title}
+        </span>
+        <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
-      <div className="flex shrink-0 items-baseline gap-1.5">
-        <span className="text-xs text-muted-foreground">LF/HF</span>
-        <span className="text-lg font-bold tabular-nums text-primary">
+      <div className={css({ display: "flex", flexShrink: 0, alignItems: "baseline", gap: "1.5" })}>
+        <span className={css({ fontSize: "xs", color: "fg.muted" })}>LF/HF</span>
+        <span
+          className={css({
+            fontFamily: "mono",
+            fontSize: "lg",
+            fontWeight: "bold",
+            fontVariantNumeric: "tabular-nums",
+            color: "brand.solid",
+          })}
+        >
           {analysis.lfHfRatio != null ? analysis.lfHfRatio.toFixed(2) : "--"}
         </span>
       </div>
@@ -498,13 +634,20 @@ export function HrvAnalysisPanel({
   );
 
   return (
-    <Card className="min-w-0 shadow-none">
-      <CardContent className="flex flex-col gap-4">
+    <Card variant="elevated" className={css({ minW: "0" })}>
+      <CardContent className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
         {collapsible ? (
           <Button
             type="button"
             variant="ghost"
-            className="h-auto w-full justify-between px-0 py-0 hover:bg-transparent"
+            className={css({
+              h: "auto",
+              w: "full",
+              justifyContent: "space-between",
+              px: "0",
+              py: "0",
+              _hover: { bg: "transparent" },
+            })}
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={isExpanded}
           >
@@ -515,28 +658,63 @@ export function HrvAnalysisPanel({
         )}
 
         {isExpanded && analysis.confidence === "insufficient" && (
-          <div className="flex flex-col gap-2.5 rounded-lg bg-muted/40 p-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-secondary-foreground">
+          <div
+            className={css({
+              display: "flex",
+              flexDirection: "column",
+              gap: "2.5",
+              rounded: "item",
+              bg: "bg.subtle",
+              p: "4",
+            })}
+          >
+            <div
+              className={css({
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                fontSize: "xs",
+              })}
+            >
+              <span className={css({ fontWeight: "medium", color: "fg.secondary" })}>
                 周波数解析に必要なRR間隔データを収集中です
               </span>
-              <span className="font-medium tabular-nums text-foreground">
+              <span
+                className={css({
+                  fontFamily: "mono",
+                  fontWeight: "medium",
+                  fontVariantNumeric: "tabular-nums",
+                  color: "fg.DEFAULT",
+                })}
+              >
                 {collectedSec} / {MIN_DURATION_SEC} 秒
               </span>
             </div>
             <div
-              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+              className={css({
+                h: "8px",
+                w: "full",
+                overflow: "hidden",
+                rounded: "pill",
+                bg: "bg.muted",
+              })}
               role="progressbar"
               aria-valuenow={Math.min(collectedSec, MIN_DURATION_SEC)}
               aria-valuemin={0}
               aria-valuemax={MIN_DURATION_SEC}
             >
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-300"
+                className={css({
+                  h: "full",
+                  rounded: "pill",
+                  bg: "brand.solid",
+                  transitionProperty: "width",
+                  transitionDuration: "slow",
+                })}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className={css({ fontSize: "xs", color: "fg.muted" })}>
               最低 {MIN_DURATION_SEC} 秒から暫定表示を開始します（安定した周波数解析には{" "}
               {RECOMMENDED_DURATION_SEC / 60} 分以上の計測を推奨）。
             </p>
@@ -544,9 +722,18 @@ export function HrvAnalysisPanel({
         )}
 
         {isExpanded && analysis.confidence !== "insufficient" && (
-          <div className="flex flex-col gap-4">
+          <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
             {/* 主要指標グリッド */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div
+              className={css({
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: "2.5",
+                sm: {
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                },
+              })}
+            >
               <MetricTile
                 label="LF / HF"
                 value={formatNumber(analysis.lfHfRatio, 2)}
@@ -583,7 +770,21 @@ export function HrvAnalysisPanel({
             {timeline && timeline.length >= 2 && <LfHfTimelineChart timeline={timeline} />}
 
             {/* 解析メタ情報フッター */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+            <div
+              className={css({
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "2",
+                borderTopWidth: "thin",
+                borderTopStyle: "solid",
+                borderTopColor: "border.subtle",
+                pt: "2.5",
+                fontSize: "xs",
+                color: "fg.muted",
+              })}
+            >
               <span>
                 解析時間: {Math.round(analysis.durationSec)} 秒 ・ 有効拍数: {analysis.validBeats} 拍
               </span>

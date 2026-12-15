@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
+import pandacss from "@pandacss/dev/postcss";
 import { varlockVitePlugin } from "@varlock/vite-integration";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
@@ -9,12 +9,18 @@ import process from "node:process";
 export default defineConfig(() => {
   const host = process.env.TAURI_DEV_HOST;
   return {
-    plugins: [varlockVitePlugin(), react(), tailwindcss()],
-  resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    plugins: [varlockVitePlugin(), react()],
+    css: {
+      postcss: {
+        plugins: [pandacss()],
+      },
     },
-  },
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+        "@styled-system": fileURLToPath(new URL("./styled-system", import.meta.url)),
+      },
+    },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

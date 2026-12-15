@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { OscParamMeta } from "@/lib/osc";
 
@@ -26,50 +28,99 @@ export function OscParamAddressCard({ meta, addresses, onAdd, onRemove }: OscPar
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-muted/30 px-5 py-4 ring-1 ring-border/70">
-      <div className="flex items-center justify-between gap-1">
-        <span className="text-xs font-bold">{meta.label}</span>
+    <div
+      className={css({
+        display: "flex",
+        flexDirection: "column",
+        gap: "2",
+        rounded: "item",
+        bg: "bg.subtle",
+        px: "5",
+        py: "4",
+        borderWidth: "thin",
+        borderStyle: "solid",
+        borderColor: "border.subtle",
+      })}
+    >
+      <div
+        className={css({
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "1",
+        })}
+      >
+        <span className={css({ fontSize: "xs", fontWeight: "bold" })}>{meta.label}</span>
         {addresses.length > 0 && (
-          <Badge variant="secondary" className="h-4 px-1 text-[10px]">{addresses.length}件</Badge>
+          <Badge variant="secondary" className={css({ h: "4", px: "1", fontSize: "2xs" })}>
+            {addresses.length}件
+          </Badge>
         )}
       </div>
       {addresses.length > 0 ? (
-        <div className="flex flex-col gap-1">
+        <div className={css({ display: "flex", flexDirection: "column", gap: "1" })}>
           {addresses.map((address) => (
-            <div key={address} className="flex items-center gap-1">
-              <code className="min-w-0 break-all text-[11px] leading-relaxed text-muted-foreground">
+            <div key={address} className={css({ display: "flex", alignItems: "center", gap: "1" })}>
+              <code
+                className={css({
+                  minW: "0",
+                  wordBreak: "break-all",
+                  fontFamily: "mono",
+                  fontSize: "xs",
+                  lineHeight: "relaxed",
+                  color: "fg.muted",
+                })}
+              >
                 {address}
               </code>
               <button
                 type="button"
                 onClick={() => onRemove(address)}
-                className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                className={css({
+                  display: "inline-flex",
+                  w: "4",
+                  h: "4",
+                  flexShrink: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  rounded: "pill",
+                  color: "fg.muted",
+                  cursor: "pointer",
+                  _hover: {
+                    bg: "status.danger.bg",
+                    color: "status.danger.fg",
+                  },
+                })}
                 aria-label={`${address} を削除`}
               >
-                <X className="size-2.5" />
+                <X className={css({ w: "2.5", h: "2.5" })} />
               </button>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-[11px] text-muted-foreground">アドレス未設定</p>
+        <p className={css({ fontSize: "xs", color: "fg.muted" })}>アドレス未設定</p>
       )}
-      <div className="flex gap-1">
+      <div className={css({ display: "flex", gap: "1" })}>
         <Input
+          size="sm"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleAdd();
+          }}
           placeholder="/avatar/parameters/..."
-          className="h-7 text-[11px]"
+          className={css({ h: "control.xs", fontSize: "xs" })}
         />
-        <button
+        <Button
           type="button"
+          variant="default"
+          size="xs"
           onClick={handleAdd}
-          className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary px-3 text-[11px] font-bold text-primary-foreground hover:bg-primary/90"
           aria-label={`${meta.label} にアドレスを追加`}
         >
-          <Plus className="size-3" />
-        </button>
+          <Plus className={css({ w: "3", h: "3" })} />
+        </Button>
       </div>
     </div>
   );

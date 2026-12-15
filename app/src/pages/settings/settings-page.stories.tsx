@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createStore, Provider } from "jotai";
 import { useMemo, type ReactNode } from "react";
+import { css } from "@styled-system/css";
 import { ThemeProvider } from "@/components/theme-provider/theme-provider";
 import type { HeartRateDevice } from "@/lib/heart-rate-types";
 import { devicesAtom, selectedDeviceIdAtom } from "@/state/heart-rate";
@@ -37,7 +38,7 @@ function SettingsPageDemo({
   return (
     <Provider store={store}>
       <ThemeProvider>
-        <div className="w-[46rem] p-6">{children}</div>
+        <div className={css({ w: "46rem", p: "6" })}>{children}</div>
       </ThemeProvider>
     </Provider>
   );

@@ -1,6 +1,6 @@
 import { useAtom, useAtomValue } from "jotai";
 import { FlaskConical, Square } from "lucide-react";
-import { DataHeader } from "@/components/data-header/data-header";
+import { css } from "@styled-system/css";
 import { HrChartPanel, type HrChartPanelStats } from "@/components/hr-chart-panel/hr-chart-panel";
 import { HrvAnalysisPanel } from "@/components/hrv-analysis-panel/hrv-analysis-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -85,11 +85,28 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
       {demoEnabled && (
-        <Alert className="flex items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <FlaskConical className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Alert
+          variant="info"
+          className={css({
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "4",
+          })}
+        >
+          <div className={css({ display: "flex", alignItems: "flex-start", gap: "3" })}>
+            <FlaskConical
+              className={css({
+                mt: "0.5",
+                w: "16px",
+                h: "16px",
+                flexShrink: 0,
+                color: "status.info.fg",
+              })}
+              aria-hidden="true"
+            />
             <div>
               <AlertTitle>
                 {demoMode === "replay" ? "デモモード（履歴リプレイ）" : "デモモード（乱数生成）"}
@@ -109,14 +126,13 @@ export function DashboardPage() {
             size="sm"
             onClick={() => setDemoEnabled(false)}
           >
-            <Square className="size-3.5" aria-hidden="true" />
+            <Square className={css({ w: "14px", h: "14px" })} aria-hidden="true" />
             デモを停止
           </Button>
         </Alert>
       )}
-      <DataHeader bpm={reading?.bpm ?? null} rrMs={latestRr != null ? Math.round(latestRr) : null} />
       <HrChartPanel title="HR" unit="bpm" current={reading?.bpm ?? null} points={bpmHistory} stats={hrStats} timeDomain={timeDomain} />
-      <HrChartPanel title="RR-interval" unit="ms" current={latestRr} points={rrHistory} stats={rrStats} color="var(--chart-rr, #0090FF)" smooth={false} timeDomain={timeDomain} />
+      <HrChartPanel title="RR-interval" unit="ms" current={latestRr} points={rrHistory} stats={rrStats} color="var(--kdu-colors-chart-rr, #1677E8)" smooth={false} timeDomain={timeDomain} />
       <HrvAnalysisPanel analysis={hrvAnalysis} collapsible defaultExpanded />
     </div>
   );

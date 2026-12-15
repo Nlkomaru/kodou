@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createStore, Provider } from "jotai";
 import { useMemo, type ReactNode } from "react";
+import { css } from "@styled-system/css";
 import type { StartupSettings as StartupSettingsValues } from "@/lib/startup";
 import { startupSettingsAtom } from "@/state/startup";
 import { StartupSettings } from "./startup-settings";
@@ -22,7 +23,7 @@ function StartupSettingsDemo({
 
   return (
     <Provider store={store}>
-      <div className="w-[28rem] p-6">{children}</div>
+      <div className={css({ w: "28rem", p: "6" })}>{children}</div>
     </Provider>
   );
 }

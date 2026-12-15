@@ -1,4 +1,5 @@
 import { Radio } from "lucide-react";
+import { css } from "@styled-system/css";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { OscSettings } from "@/lib/osc";
 import { SectionHeading } from "./section-heading";
@@ -12,7 +13,7 @@ export type OscFloatModeSelectProps = {
 // アバター側のパラメータ定義に合わせて切り替える。
 export function OscFloatModeSelect({ value, onChange }: OscFloatModeSelectProps) {
   return (
-    <section className="grid gap-2">
+    <section className={css({ display: "grid", gap: "2" })}>
       <SectionHeading icon={Radio} label="HRFloat モード" />
       <Select
         value={value}
@@ -21,7 +22,7 @@ export function OscFloatModeSelect({ value, onChange }: OscFloatModeSelectProps)
           if (next === "signed" || next === "unsigned") onChange(next);
         }}
       >
-        <SelectTrigger className="h-8 text-xs">
+        <SelectTrigger size="sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

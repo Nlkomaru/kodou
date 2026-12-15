@@ -9,8 +9,9 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { css, cx } from "@styled-system/css";
 import { Button } from "@/components/ui/button";
-import kodouLogo from "@/assets/kodou-logo.png";
+import kodouLogo from "@/assets/kodou-logo.svg";
 
 export interface SidebarNavItem {
   id: string;
@@ -42,6 +43,92 @@ const DEFAULT_ITEMS: SidebarNavItem[] = [
   { id: "settings", label: "設定", icon: Settings },
 ];
 
+const rootClass = css({
+  display: "flex",
+  h: "full",
+  w: "sidebar",
+  flexShrink: 0,
+  flexDirection: "column",
+  justifyContent: "space-between",
+  borderRightWidth: "thin",
+  borderRightStyle: "solid",
+  borderRightColor: "border.subtle",
+  bg: "bg.sidebar",
+  px: "4",
+  py: "6",
+});
+
+const statusBaseClass = css({
+  display: "flex",
+  h: "40px",
+  w: "full",
+  alignItems: "center",
+  gap: "3",
+  rounded: "item",
+  borderWidth: "thin",
+  borderStyle: "solid",
+  px: "4",
+  py: "2",
+});
+
+const statusConnectedClass = css({
+  bg: "status.connected.bg",
+  borderColor: "status.connected.border",
+  color: "status.connected.fg",
+});
+
+const statusWarningClass = css({
+  bg: "status.warning.bg",
+  borderColor: "status.warning.border",
+  color: "status.warning.fg",
+});
+
+const statusIdleClass = css({
+  bg: "bg.subtle",
+  borderColor: "border.subtle",
+  color: "fg.secondary",
+});
+
+const statusDotBaseClass = css({
+  w: "8px",
+  h: "8px",
+  rounded: "pill",
+  flexShrink: 0,
+});
+
+const navButtonBaseClass = css({
+  h: "auto",
+  w: "full",
+  justifyContent: "flex-start",
+  gap: "3",
+  px: "4",
+  py: "2.5",
+  rounded: "item",
+  fontSize: "sm",
+  fontWeight: "medium",
+  borderWidth: "thin",
+  borderStyle: "solid",
+});
+
+const navButtonActiveClass = css({
+  bg: "brand.surface",
+  color: "brand.fg",
+  borderColor: "brand.border",
+  _hover: {
+    bg: "brand.surface",
+  },
+});
+
+const navButtonInactiveClass = css({
+  bg: "transparent",
+  color: "fg.secondary",
+  borderColor: "transparent",
+  _hover: {
+    bg: "bg.subtle",
+    color: "fg.DEFAULT",
+  },
+});
+
 export function Sidebar({
   status,
   items = DEFAULT_ITEMS,
@@ -51,52 +138,61 @@ export function Sidebar({
   sensorContact = "不明",
   energy = "未取得",
 }: SidebarProps) {
+  const isConnected = status === "接続済み" || status.startsWith("デモ");
+  const isTransitional = status.includes("中");
+
+  const statusToneClass = isConnected
+    ? statusConnectedClass
+    : isTransitional
+      ? statusWarningClass
+      : statusIdleClass;
+
+  const dotClass = isConnected
+    ? css({ bg: "status.connected.dot" })
+    : isTransitional
+      ? css({
+          bg: "status.warning.dot",
+          animation: "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+        })
+      : css({ bg: "fg.subtle" });
+
   return (
-    <div className="flex h-full w-[280px] flex-col justify-between border-r border-border bg-background px-4 py-6">
-      <div className="flex flex-col gap-4">
+    <div className={rootClass}>
+      <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
         {/* Logo: 下のナビゲーションと同じ px-4 の内側余白に揃える。 */}
-        <div className="flex items-center gap-4 px-4">
+        <div className={css({ display: "flex", alignItems: "center", gap: "3", px: "2" })}>
           <img
             src={kodouLogo}
             alt="Kodou"
-            className="size-12 rounded-md"
+            className={css({ w: "40px", h: "40px", rounded: "item", flexShrink: 0 })}
           />
-          <div className="flex flex-col">
-            <span className="text-2xl font-bold leading-8 text-foreground">Kodou</span>
-            <span className="text-xs text-secondary-foreground">Heart rate monitor</span>
+          <div className={css({ display: "flex", flexDirection: "column" })}>
+            <span
+              className={css({
+                fontFamily: "display",
+                fontSize: "2xl",
+                fontWeight: "bold",
+                lineHeight: "tight",
+                letterSpacing: "tight",
+                color: "fg.DEFAULT",
+              })}
+            >
+              Kodou
+            </span>
+            <span className={css({ fontSize: "xs", color: "fg.muted" })}>
+              Heart rate monitor
+            </span>
           </div>
         </div>
 
         {/* Status: ナビゲーション項目と横幅・左端を揃えるため、外側の余白は付けない。 */}
-        <div>
-          {(() => {
-            const isConnected = status === "接続済み" || status.startsWith("デモ");
-            const isTransitional = status.includes("中");
-            const bgClass = isConnected ? "bg-status-connected-bg" : "bg-secondary";
-            const dotClass = isConnected
-              ? "bg-status-connected-dot opacity-[0.68]"
-              : isTransitional
-                ? "bg-amber-500 opacity-[0.68] animate-pulse"
-                : "bg-muted-foreground opacity-[0.68]";
-            const fgClass = isConnected ? "text-status-connected-fg" : "text-secondary-foreground";
-            return (
-              <div
-                className={`flex h-10 w-full items-center gap-3 rounded-lg px-4 py-2 ${bgClass}`}
-              >
-                <span
-                  className={`size-2 rounded-full ${dotClass}`}
-                  aria-hidden="true"
-                />
-                <span className={`text-sm font-medium ${fgClass}`}>
-                  {status}
-                </span>
-              </div>
-            );
-          })()}
+        <div className={cx(statusBaseClass, statusToneClass)}>
+          <span className={cx(statusDotBaseClass, dotClass)} aria-hidden="true" />
+          <span className={css({ fontSize: "sm", fontWeight: "medium" })}>{status}</span>
         </div>
 
         {/* Navigation */}
-        <nav className="flex flex-col gap-0.5">
+        <nav className={css({ display: "flex", flexDirection: "column", gap: "1" })}>
           {items.map((item) => {
             const Icon = item.icon;
             const isActive = item.id === activeItem;
@@ -107,16 +203,16 @@ export function Sidebar({
                 variant="ghost"
                 onClick={() => onNavigate?.(item.id)}
                 aria-current={isActive ? "page" : undefined}
-                className={
-                  "h-auto w-full justify-start gap-3 px-4 py-2.5 text-base font-medium " +
-                  (isActive
-                    ? "bg-secondary text-foreground"
-                    : "text-secondary-foreground hover:bg-secondary/50")
-                }
+                className={cx(
+                  navButtonBaseClass,
+                  isActive ? navButtonActiveClass : navButtonInactiveClass,
+                )}
               >
-                <Icon className="size-4" aria-hidden="true" />
-                <span className="flex-1 text-left">{item.label}</span>
-                {isActive && <ChevronRight className="size-3" aria-hidden="true" />}
+                <Icon className={css({ w: "16px", h: "16px" })} aria-hidden="true" />
+                <span className={css({ flex: "1", textAlign: "left" })}>{item.label}</span>
+                {isActive && (
+                  <ChevronRight className={css({ w: "14px", h: "14px" })} aria-hidden="true" />
+                )}
               </Button>
             );
           })}
@@ -124,7 +220,19 @@ export function Sidebar({
       </div>
 
       {/* Bottom stats */}
-      <div className="flex w-full flex-col gap-2 border-t border-border px-4 pt-[13px]">
+      <div
+        className={css({
+          display: "flex",
+          w: "full",
+          flexDirection: "column",
+          gap: "2",
+          borderTopWidth: "thin",
+          borderTopStyle: "solid",
+          borderTopColor: "border.subtle",
+          px: "2",
+          pt: "3.5",
+        })}
+      >
         <StatRow icon={Battery} label="バッテリー" value={battery} />
         <StatRow icon={Wifi} label="センサー接触" value={sensorContact} />
         <StatRow icon={Zap} label="消費エネルギー" value={energy} />
@@ -143,12 +251,22 @@ function StatRow({
   value: string;
 }) {
   return (
-    <div className="flex w-full items-center justify-between">
-      <div className="flex items-center gap-2">
-        <Icon className="size-3 text-secondary-foreground" aria-hidden="true" />
-        <span className="text-sm text-secondary-foreground">{label}</span>
+    <div className={css({ display: "flex", w: "full", alignItems: "center", justifyContent: "space-between" })}>
+      <div className={css({ display: "flex", alignItems: "center", gap: "2" })}>
+        <Icon className={css({ w: "14px", h: "14px", color: "fg.muted" })} aria-hidden="true" />
+        <span className={css({ fontSize: "xs", color: "fg.secondary" })}>{label}</span>
       </div>
-      <span className="text-sm text-foreground">{value}</span>
+      <span
+        className={css({
+          fontFamily: "mono",
+          fontSize: "xs",
+          fontWeight: "medium",
+          color: "fg.DEFAULT",
+          fontVariantNumeric: "tabular-nums",
+        })}
+      >
+        {value}
+      </span>
     </div>
   );
 }
