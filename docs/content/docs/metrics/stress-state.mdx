@@ -41,14 +41,14 @@ description: HR と HRV から「落ち着いている / 普通 / ストレス�
 |------|---------|-----------|--------------------|-------|
 | [HR](/metrics/hr) | 上昇させる | 低下させる | ★★★★★ | 実装済み |
 | [RMSSD](/metrics/time-domain/rmssd) | ほぼ無関係 | 強く反映 | ★★★★★ | 実装済み |
-| [pNN50](/metrics/time-domain/pnn50) | ほぼ無関係 | 強く反映 | ★★★★★ | 未実装 |
-| [HF](/metrics/frequency-domain/hf) | ほぼ無関係 | 強く反映 | ★★★★☆ | 未実装 |
-| [SDNN](/metrics/time-domain/sdnn) | 両方を含む | 両方を含む | ★★★☆☆ | 未実装 |
-| [LF](/metrics/frequency-domain/lf) | 主に交感神経 | 一部影響 | ★★☆☆☆ | 未実装 |
-| [LF/HF](/metrics/frequency-domain/lf-over-hf) | 上昇 | 低下 | ★★☆☆☆ | 未実装 |
+| [pNN50](/metrics/time-domain/pnn50) | ほぼ無関係 | 強く反映 | ★★★★★ | 実装済み |
+| [HF](/metrics/frequency-domain/hf) | ほぼ無関係 | 強く反映 | ★★★★☆ | 実装済み |
+| [SDNN](/metrics/time-domain/sdnn) | 両方を含む | 両方を含む | ★★★☆☆ | 実装済み |
+| [LF](/metrics/frequency-domain/lf) | 主に交感神経 | 一部影響 | ★★☆☆☆ | 実装済み |
+| [LF/HF](/metrics/frequency-domain/lf-over-hf) | 上昇 | 低下 | ★★☆☆☆ | 実装済み |
 
-現時点で Kodou が算出できるのは **HR と RMSSD** です。
-この2つは表の上位2つでもあるため、実用上はこの組み合わせで十分に機能します。
+これらの指標（HR・RMSSD・pNN50・SDNN・LF・HF・LF/HF）はいずれもアプリ UI 上で算出・表示できます。なお、HRV 指標および覚醒度状態の OSC 送信は未実装です。
+実用上は表の上位にある **HR と RMSSD** の組み合わせだけでも十分に機能します。
 
 **HR が上がり、RMSSD が下がる**ほど覚醒度が高い、というのが判定の基本形です。
 
@@ -124,7 +124,7 @@ VRChat では**身体運動**の影響も避けられないため、判定結果
 | 動悸エフェクト | `Kodou/BeatPulse` | 拍ごとの bool を心臓アイコンの拡大に繋ぐ |
 | 心拍の速さを連続的に見せる | `Kodou/HRNormalised` | 0.0〜1.0 を Blend Tree に流す。BPM 下限・上限は自分の値に設定する |
 | リラックス表現 | RMSSD の上昇 | 現状は OSC 未送信。アプリ側の統計表示で確認する |
-| 呼吸アニメーション同期 | HF 帯域 | 周波数領域解析が必要で未実装 |
+| 呼吸アニメーション同期 | HF 帯域 | アプリ側で算出済み。現状は OSC 未送信のためアバター同期は未実装 |
 
 各パラメータのアドレスと型は [送信される情報](/osc)、正規化範囲などの設定は [設定](/config) を参照してください。
 
@@ -135,10 +135,10 @@ Kodou は医療機器ではありません。
 
 ## 今後の予定
 
-- [ ] pNN50 の算出
+- [x] pNN50 の算出
 - [ ] セッション開始時のベースライン自動取得
 - [ ] 覚醒度を `Kodou/Arousal`（float）や `Kodou/State`（int）として OSC 送信する
-- [ ] 周波数領域解析（LF / HF / LF/HF）の実装
+- [x] 周波数領域解析（LF / HF / LF/HF）の実装
 
 [^1]: Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology. "Heart rate variability: standards of measurement, physiological interpretation and clinical use." *Circulation*, 1996; 93(5): 1043–1065. [DOI: 10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
 

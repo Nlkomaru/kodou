@@ -35,12 +35,13 @@ React 側へイベントとして心拍データを流します。
 - `start_heart_rate_monitor` command で選択デバイスの購読を開始する。
 - `heart-rate-status` イベントで接続状態を表示する。常設の表示はサイドバー、状態の変化は `useStatusToast`（sonner のトースト）で通知する。トーストは ID を固定しているため、状態が変わっても積み上がらず同じトーストが差し替わる。
 - `heart-rate-reading` イベントでBPM、RR interval、battery、sensor contactを更新する。
+- HRV 解析（`app/src/lib/hrv-frequency.ts`）では、前処理（範囲外除外と局所中央値によるアーティファクト補間）のうえ、時間領域指標（RMSSD・SDNN・pNN50）と周波数領域指標（VLF・LF・HF・LF/HF・正規化単位）を算出する。スペクトル推定は **Welch 法**（既定）と **Lomb–Scargle 法** に対応し、設定は `hrvAnalysisMethodAtom`（ローカルストレージ永続化）で切り替え、ダッシュボードの直近 5 分窓と履歴画面の記録解析・5 分スライディング窓タイムラインの両方へ反映する。
 - 起動時は `useAutoConnect` が保存済みデバイスと起動時の設定・停止状態を読み取り、自動接続するかを判断します。設定は `startupSettingsAtom` で管理し、ローカルストレージに永続化します。
 - 手動の接続・停止はコマンドの成功後に停止状態を更新します。バックエンドで計測が自動終了した場合は `monitoring_stopped` イベントで停止状態を保存します。一時的な BLE 切断やアプリ終了ではこのイベントを送らず、古いセッションの終了で新しいセッションを停止扱いにすることもありません。
 
 ### UI とテーマ
 
-- 操作部品には shadcn/ui（Radix UI + Tailwind CSS）を使用し、暖色ベージュ・丸角基調のテーマトークンを `app/src/index.css` に定義しています。アイコンには lucide-react を使用します。
+- 操作部品には Radix UI プリミティブ（`radix-ui`）と **Panda CSS**（`@styled-system/recipes`・`@styled-system/css`）を使用し、暖色ベージュ・丸角基調のデザイントークン（`tokens/`・`semantic-tokens/`・`recipes/`・`preset.ts`）を `app/src/theme/` に定義しています（`app/src/index.css` は Web フォント読み込みと `@layer` 宣言のみを定義）。アイコンには lucide-react を使用します。
 - アプリと Storybook は `ThemeProvider`（`app/src/components/theme-provider/theme-provider.tsx`）と `app/src/lib/theme.ts` でライト／ダーク／システム設定の切り替えを共有します。既定は OS の設定に追従するシステム配色で、設定画面の選択は Jotai とローカルストレージで保持します。
 - 各画面の設定まとまりやグラフ・記録一覧は `Card` ベースで整理し、OSC パネルでは `SectionHeading` と `Separator` で項目を区切ります。
 - UI の変更は `pnpm --dir app build` と `pnpm --dir app build-storybook` でビルドし、Storybook で入力・選択・通知・更新ダイアログを確認します。
@@ -97,4 +98,4 @@ Parquet はファイル末尾の footer（行グループの索引）が無い�
 - [ ] 実機のHRMでWindows/macOS/Linuxそれぞれのscanとsubscribe挙動を確認する。
 - [x] 接続が切れた場合の自動再接続を追加する。Rust 側で指数バックオフ（1s→最大30s）による再接続を行い、`heart-rate-status` の `reconnecting` 状態を送る。
 - [x] VRChat向けにOSC送信を追加する。Rust 側（rosc）で UDP 送信し、送信するパラメータとアドレスは `config.conf` の `compatibility` セクションで指定する。詳細は [OSC送信](/osc) を参照。
-- [x] 心拍履歴を保存し、平均・最大・最小・HRVを算出する。BPM/RR 履歴から平均・最大・最小 BPM と RR 間隔の RMSSD を算出して統計表示と `Kodou/HRAverage` に使う。
+- [x] 心拍履歴を保存し、平均・最大・最小・HRVを算出する。BPM/RR 履歴から平均・最大・最小 BPM、時間領域（RMSSD・SDNN・pNN50）、周波数領域（VLF・LF・HF・LF/HF、Welch / Lomb–Scargle 選択可）を算出して統計表示と `Kodou/HRAverage` に使う。

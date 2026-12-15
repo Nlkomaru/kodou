@@ -20,6 +20,7 @@ import {
   type HrvTimelinePoint,
 } from "@/lib/hrv-frequency";
 import { fakeHrEnabledAtom, fakeHrModeAtom, replayTargetAtom } from "@/state/fake-hr";
+import { hrvAnalysisMethodAtom } from "@/state/hrv";
 import { recordingPathAtom } from "@/state/heart-rate";
 
 type RecordingAnalysisState = {
@@ -32,6 +33,7 @@ export function HistoryPage() {
   const demoEnabled = useAtomValue(fakeHrEnabledAtom);
   const demoMode = useAtomValue(fakeHrModeAtom);
   const replayTarget = useAtomValue(replayTargetAtom);
+  const hrvAnalysisMethod = useAtomValue(hrvAnalysisMethodAtom);
   const setDemoEnabled = useSetAtom(fakeHrEnabledAtom);
   const setDemoMode = useSetAtom(fakeHrModeAtom);
   const setReplayTarget = useSetAtom(replayTargetAtom);
@@ -80,13 +82,13 @@ export function HistoryPage() {
       const samples = await invoke<RecordedHeartRateSample[]>("read_recording_data", {
         path: recording.path,
       });
-      setAnalysisResult(analyzeRecordingHrv(samples));
+      setAnalysisResult(analyzeRecordingHrv(samples, hrvAnalysisMethod));
     } catch (analyzeError) {
       setAnalysisError(String(analyzeError));
     } finally {
       setAnalysisLoading(false);
     }
-  }, []);
+  }, [hrvAnalysisMethod]);
 
   const handleCloseAnalysis = useCallback((open: boolean) => {
     if (!open) {

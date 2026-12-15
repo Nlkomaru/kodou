@@ -20,6 +20,7 @@ function buildSamplePsd(lfPeak: number, hfPeak: number, vlfBase: number): PsdPoi
 }
 
 const COLLECTING_ANALYSIS: HrvFrequencyAnalysis = {
+  method: "welch",
   durationSec: 28,
   continuousDurationSec: 28,
   longestContinuousDurationSec: 28,
@@ -41,6 +42,7 @@ const COLLECTING_ANALYSIS: HrvFrequencyAnalysis = {
 };
 
 const COLLECTING_AFTER_GAP_ANALYSIS: HrvFrequencyAnalysis = {
+  method: "welch",
   durationSec: 78,
   continuousDurationSec: 22,
   longestContinuousDurationSec: 35,
@@ -62,6 +64,7 @@ const COLLECTING_AFTER_GAP_ANALYSIS: HrvFrequencyAnalysis = {
 };
 
 const REALTIME_MEDIUM_ANALYSIS: HrvFrequencyAnalysis = {
+  method: "welch",
   durationSec: 165,
   continuousDurationSec: 165,
   longestContinuousDurationSec: 165,
@@ -83,6 +86,7 @@ const REALTIME_MEDIUM_ANALYSIS: HrvFrequencyAnalysis = {
 };
 
 const HIGH_CONFIDENCE_ANALYSIS: HrvFrequencyAnalysis = {
+  method: "welch",
   durationSec: 300,
   continuousDurationSec: 300,
   longestContinuousDurationSec: 300,

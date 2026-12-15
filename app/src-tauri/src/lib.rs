@@ -15,6 +15,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
 };
+use tauri_plugin_opener::OpenerExt;
 use tokio::sync::watch;
 
 use heart_rate::{HeartRateDevice, HeartRateStatusEvent};
@@ -244,6 +245,27 @@ fn read_recording_data(
     recorder::read_recording_data(&app, &path)
 }
 
+/// HOCON形式の設定ファイル（config.conf）の保存場所をOSのファイルマネージャーで開く。
+#[tauri::command]
+fn open_config_location(app: AppHandle) -> Result<(), String> {
+    config::ensure_config_template(&app);
+    let path = config::config_path(&app)?;
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|error| format!("設定ファイルの場所を開けませんでした: {error}"))
+}
+
+/// 心拍データの記録フォルダ（recordings）をOSのファイルマネージャーで開く。
+#[tauri::command]
+fn open_recordings_dir(app: AppHandle) -> Result<(), String> {
+    let dir = recorder::recordings_dir(&app)?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|error| format!("記録フォルダを作成できませんでした: {error}"))?;
+    app.opener()
+        .open_path(dir.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|error| format!("記録フォルダを開けませんでした: {error}"))
+}
+
 #[tauri::command]
 fn stop_heart_rate_monitor(state: State<'_, HeartRateMonitorState>) -> Result<(), String> {
     stop_current_monitor(&state);
@@ -337,6 +359,8 @@ pub fn run() {
             stop_heart_rate_monitor,
             list_recordings,
             read_recording_data,
+            open_config_location,
+            open_recordings_dir,
             osc::configure_osc,
             osc::send_osc,
             config::get_config,
