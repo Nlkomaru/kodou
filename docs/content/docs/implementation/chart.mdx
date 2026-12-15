@@ -52,10 +52,10 @@ RR の通知には複数の間隔が含まれ、前回の通知より過去の�
 
 ## 回帰テスト
 
-TypeScript の型削除に対応した Node.js を使用し、リポジトリのルートで次を実行します。
+Node.js 組み込みのテストランナーを使用し、リポジトリのルートで次を実行します。
 
 ```bash
-node --experimental-strip-types --test app/src/lib/heart-rate.test.ts
+pnpm --dir app test
 ```
 
 複数の RR 値を含む通知の時刻が重なるケース、保持件数の上限で古いデータが後着するケース、
