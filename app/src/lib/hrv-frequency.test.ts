@@ -5,8 +5,10 @@ import { gunzipSync } from "node:zlib";
 import {
   analyzeHrvFromRrPoints,
   analyzeRecordingHrv,
+  appendHrvRrHistory,
   extractRrPointsFromSamples,
 } from "./hrv-frequency.ts";
+import { rrIntervalsToPoints } from "./heart-rate.ts";
 import type { MetricPoint, RecordedHeartRateSample } from "./heart-rate-types.ts";
 
 // 指定秒数分の合成RR間隔点群を生成する（デフォルト: 850 + 30*sin(0.10Hz) + 20*sin(0.25Hz)）
@@ -153,7 +155,46 @@ test("splits segments on gaps > 5 seconds without interpolating across the gap",
   const short2 = generateSyntheticRrPoints(35, undefined, short2Start);
   const shortSplit = analyzeHrvFromRrPoints([...short1, ...short2]);
   assert.equal(shortSplit.confidence, "insufficient");
+  assert.equal(shortSplit.insufficientReason, "gap_interrupted");
+  assert.ok(shortSplit.durationSec >= 60);
+  assert.ok(shortSplit.continuousDurationSec < 40);
+  assert.ok(shortSplit.longestContinuousDurationSec < 40);
   assert.equal(shortSplit.lfPower, null);
+});
+
+test("never rounds sub-60s duration up to 60 in continuousDurationSec and enters low confidence at 60.0s", () => {
+  const startMs = 3_000_000;
+  const near60: MetricPoint[] = [];
+  for (let i = 0; i < 75; i += 1) {
+    near60.push({ timestamp: startMs + (i / 74) * 59_950, value: 800 });
+  }
+  const resBefore = analyzeHrvFromRrPoints(near60);
+  assert.equal(resBefore.confidence, "insufficient");
+  assert.equal(resBefore.insufficientReason, "short_duration");
+  assert.ok(resBefore.continuousDurationSec < 60);
+
+  const exact60: MetricPoint[] = [];
+  for (let i = 0; i < 76; i += 1) {
+    exact60.push({ timestamp: startMs + (i / 75) * 60_000, value: 800 });
+  }
+  const resAt60 = analyzeHrvFromRrPoints(exact60);
+  assert.equal(resAt60.confidence, "low");
+  assert.equal(resAt60.insufficientReason, null);
+  assert.ok(resAt60.lfPower !== null);
+  assert.ok(resAt60.hfPower !== null);
+});
+
+test("reports few_beats when continuous span >= 60s has fewer than 30 valid beats", () => {
+  const startMs = 4_000_000;
+  const sparse: MetricPoint[] = [];
+  for (let i = 0; i < 20; i += 1) {
+    sparse.push({ timestamp: startMs + i * 3_500, value: 900 });
+  }
+  const result = analyzeHrvFromRrPoints(sparse);
+  assert.equal(result.confidence, "insufficient");
+  assert.equal(result.insufficientReason, "few_beats");
+  assert.ok(result.continuousDurationSec >= 60);
+  assert.equal(result.validBeats, 20);
 });
 
 test("extractRrPointsFromSamples and analyzeRecordingHrv generate sliding timeline for >300s recordings", () => {
@@ -237,4 +278,80 @@ test("analyzes real recorded session fixture end-to-end", () => {
     assert.ok(Number.isFinite(pt.lfPower) && pt.lfPower > 0);
     assert.ok(Number.isFinite(pt.hfPower) && pt.hfPower > 0);
   }
+});
+
+test("appendHrvRrHistory preserves >=300s span across beat boundaries and elevated HR", () => {
+  // ~800ms RR intervals over 320s (non-300s-aligned)
+  let history: MetricPoint[] = [];
+  const startMs = 6_000_000;
+  for (let t = 0; t <= 320_000; t += 800) {
+    history = appendHrvRrHistory(history, [{ timestamp: startMs + t, value: 800 }]);
+  }
+  const normalRes = analyzeHrvFromRrPoints(history);
+  assert.equal(normalRes.confidence, "high");
+  assert.ok(normalRes.durationSec >= 300);
+  assert.ok(normalRes.vlfPower !== null);
+
+  // Elevated HR: 150 bpm (400ms RR => 750+ beats in 300s, exceeding old 600 limit)
+  let fastHistory: MetricPoint[] = [];
+  for (let t = 0; t <= 320_000; t += 400) {
+    fastHistory = appendHrvRrHistory(fastHistory, [{ timestamp: startMs + t, value: 400 }]);
+  }
+  const fastRes = analyzeHrvFromRrPoints(fastHistory);
+  assert.equal(fastRes.confidence, "high");
+  assert.ok(fastRes.durationSec >= 300);
+  assert.ok(fastRes.validBeats >= 750);
+});
+
+test("floors durationSec across 180s VLF and 300s high-confidence thresholds", () => {
+  const startMs = 7_000_000;
+  const at179_95: MetricPoint[] = [];
+  for (let i = 0; i < 225; i += 1) {
+    at179_95.push({ timestamp: startMs + (i / 224) * 179_950, value: 800 });
+  }
+  const res179 = analyzeHrvFromRrPoints(at179_95);
+  assert.ok(res179.durationSec < 180);
+  assert.equal(res179.vlfPower, null);
+
+  const at299_95: MetricPoint[] = [];
+  for (let i = 0; i < 375; i += 1) {
+    at299_95.push({ timestamp: startMs + (i / 374) * 299_950, value: 800 });
+  }
+  const res299 = analyzeHrvFromRrPoints(at299_95);
+  assert.ok(res299.durationSec < 300);
+  assert.equal(res299.confidence, "medium");
+
+  const at300: MetricPoint[] = [];
+  for (let i = 0; i < 376; i += 1) {
+    at300.push({ timestamp: startMs + (i / 375) * 300_000, value: 800 });
+  }
+  const res300 = analyzeHrvFromRrPoints(at300);
+  assert.ok(res300.durationSec >= 300);
+  assert.equal(res300.confidence, "high");
+});
+
+test("live streaming of real recording fixture reaches high confidence without 300s medium mismatch", () => {
+  const gz = readFileSync(new URL("./__fixtures__/2026-12-14_1.json.gz", import.meta.url));
+  const samples = JSON.parse(gunzipSync(gz).toString("utf8")) as RecordedHeartRateSample[];
+
+  let history: MetricPoint[] = [];
+  let highCount = 0;
+  let mismatchCount = 0;
+
+  for (const sample of samples) {
+    if (sample.rrIntervalsMs.length > 0) {
+      history = appendHrvRrHistory(
+        history,
+        rrIntervalsToPoints(sample.timestampMs, sample.rrIntervalsMs),
+      );
+    }
+    const res = analyzeHrvFromRrPoints(history);
+    if (res.confidence === "high") highCount += 1;
+    if (Math.floor(res.durationSec) >= 300 && res.confidence === "medium") {
+      mismatchCount += 1;
+    }
+  }
+
+  assert.ok(highCount > 0, "Expected live fixture stream to reach high confidence");
+  assert.equal(mismatchCount, 0);
 });

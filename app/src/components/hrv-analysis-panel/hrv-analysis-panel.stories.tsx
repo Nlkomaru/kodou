@@ -21,9 +21,12 @@ function buildSamplePsd(lfPeak: number, hfPeak: number, vlfBase: number): PsdPoi
 
 const COLLECTING_ANALYSIS: HrvFrequencyAnalysis = {
   durationSec: 28,
+  continuousDurationSec: 28,
+  longestContinuousDurationSec: 28,
   validBeats: 34,
   artifactRatio: 0,
   confidence: "insufficient",
+  insufficientReason: "short_duration",
   vlfPower: null,
   lfPower: null,
   hfPower: null,
@@ -37,11 +40,35 @@ const COLLECTING_ANALYSIS: HrvFrequencyAnalysis = {
   psd: [],
 };
 
+const COLLECTING_AFTER_GAP_ANALYSIS: HrvFrequencyAnalysis = {
+  durationSec: 78,
+  continuousDurationSec: 22,
+  longestContinuousDurationSec: 35,
+  validBeats: 82,
+  artifactRatio: 0,
+  confidence: "insufficient",
+  insufficientReason: "gap_interrupted",
+  vlfPower: null,
+  lfPower: null,
+  hfPower: null,
+  totalPower: null,
+  lfHfRatio: null,
+  lfNu: null,
+  hfNu: null,
+  pnn50: 16.5,
+  rmssdMs: 34.1,
+  sdnnMs: 39.8,
+  psd: [],
+};
+
 const REALTIME_MEDIUM_ANALYSIS: HrvFrequencyAnalysis = {
   durationSec: 165,
+  continuousDurationSec: 165,
+  longestContinuousDurationSec: 165,
   validBeats: 198,
   artifactRatio: 0.015,
   confidence: "medium",
+  insufficientReason: null,
   vlfPower: null,
   lfPower: 512.4,
   hfPower: 384.2,
@@ -57,9 +84,12 @@ const REALTIME_MEDIUM_ANALYSIS: HrvFrequencyAnalysis = {
 
 const HIGH_CONFIDENCE_ANALYSIS: HrvFrequencyAnalysis = {
   durationSec: 300,
+  continuousDurationSec: 300,
+  longestContinuousDurationSec: 300,
   validBeats: 362,
   artifactRatio: 0.008,
   confidence: "high",
+  insufficientReason: null,
   vlfPower: 420.6,
   lfPower: 645.8,
   hfPower: 298.4,
@@ -98,6 +128,13 @@ type Story = StoryObj<typeof meta>;
 export const Collecting: Story = {
   args: {
     analysis: COLLECTING_ANALYSIS,
+  },
+};
+
+export const CollectingAfterGap: Story = {
+  args: {
+    analysis: COLLECTING_AFTER_GAP_ANALYSIS,
+    isLive: true,
   },
 };
 
