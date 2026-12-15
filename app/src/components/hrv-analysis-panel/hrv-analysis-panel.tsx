@@ -1,15 +1,17 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { css, cx } from "@styled-system/css";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTime } from "@/lib/heart-rate";
-import type {
-  HrvConfidence,
-  HrvFrequencyAnalysis,
-  HrvTimelinePoint,
-  PsdPoint,
+import {
+  HRV_MIN_DURATION_SEC,
+  HRV_MIN_VALID_BEATS,
+  type HrvConfidence,
+  type HrvFrequencyAnalysis,
+  type HrvTimelinePoint,
+  type PsdPoint,
 } from "@/lib/hrv-frequency";
 
 export type HrvAnalysisPanelProps = {
@@ -18,6 +20,8 @@ export type HrvAnalysisPanelProps = {
   title?: string;
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  /** リアルタイム計測中かどうか（収集中プログレスバーの連続補間に使用） */
+  isLive?: boolean;
 };
 
 // 信頼度バッジの表示ラベルとテーマ対応スタイル
@@ -43,8 +47,8 @@ const CONFIDENCE_BADGE_MAP: Record<
   },
 };
 
-const MIN_DURATION_SEC = 60;
 const RECOMMENDED_DURATION_SEC = 300;
+const PROGRESS_MAX_EXTRAPOLATION_SEC = 1.5;
 
 // PSDグラフのSVG座標系定義
 const PSD_WIDTH = 720;
@@ -558,6 +562,44 @@ function MetricTile({ label, value, subValue }: MetricTileProps) {
   );
 }
 
+function formatCollectingCopy(
+  reason: HrvFrequencyAnalysis["insufficientReason"],
+  isLive: boolean,
+  collectedSec: number,
+): { heading: string; description: string } {
+  const recommendedMin = RECOMMENDED_DURATION_SEC / 60;
+
+  if (reason === "gap_interrupted") {
+    if (isLive) {
+      return {
+        heading: "RR間隔が途切れたため、連続データを再収集中です",
+        description: `5秒を超えるRR間隔の途切れがあったため再計測しています。途切れなく ${HRV_MIN_DURATION_SEC} 秒揃うと暫定表示を開始します（安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
+      };
+    }
+    return {
+      heading: `連続 ${HRV_MIN_DURATION_SEC} 秒以上のRR間隔区間が不足しています`,
+      description: `5秒を超えるRR間隔の途切れにより連続区間が分割されています（最長連続区間: ${collectedSec} 秒 / 最低 ${HRV_MIN_DURATION_SEC} 秒必要）。`,
+    };
+  }
+
+  if (reason === "few_beats") {
+    return {
+      heading: "周波数解析に必要なRR間隔データを収集中です",
+      description: `途切れなく最低 ${HRV_MIN_DURATION_SEC} 秒かつ ${HRV_MIN_VALID_BEATS} 拍以上の有効データから暫定表示を開始します（安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
+    };
+  }
+
+  return {
+    heading: "周波数解析に必要なRR間隔データを収集中です",
+    description: `途切れなく最低 ${HRV_MIN_DURATION_SEC} 秒揃うと暫定表示を開始します（安定した周波数解析には ${recommendedMin} 分以上の計測を推奨）。`,
+  };
+}
+
+function progressPercentToTransform(percent: number): string {
+  const clamped = Math.min(100, Math.max(0, percent));
+  return `translateX(${(clamped - 100).toFixed(3)}%)`;
+}
+
 /**
  * HRV周波数領域解析（VLF / LF / HF）の結果とPSD・推移チャートを表示するパネル。
  */
@@ -567,12 +609,120 @@ export function HrvAnalysisPanel({
   title = "HRV 周波数解析 (LF / HF)",
   collapsible = true,
   defaultExpanded = true,
+  isLive = false,
 }: HrvAnalysisPanelProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const isExpanded = collapsible ? expanded : true;
   const badge = CONFIDENCE_BADGE_MAP[analysis.confidence];
-  const collectedSec = Math.round(analysis.durationSec);
-  const progressPercent = Math.min(100, Math.max(0, (analysis.durationSec / MIN_DURATION_SEC) * 100));
+
+  const isBeatShortage = analysis.insufficientReason === "few_beats";
+  const rawProgressSec = isLive
+    ? analysis.continuousDurationSec
+    : analysis.longestContinuousDurationSec;
+  const targetSec = Math.min(HRV_MIN_DURATION_SEC - 0.1, Math.max(0, rawProgressSec));
+  const collectedSec = Math.min(HRV_MIN_DURATION_SEC - 1, Math.floor(rawProgressSec));
+
+  const collectedLabel = isBeatShortage
+    ? `${Math.min(analysis.validBeats, HRV_MIN_VALID_BEATS - 1)} / ${HRV_MIN_VALID_BEATS} 拍`
+    : `${collectedSec} / ${HRV_MIN_DURATION_SEC} 秒`;
+  const staticPercent = isBeatShortage
+    ? Math.min(
+        ((HRV_MIN_VALID_BEATS - 1) / HRV_MIN_VALID_BEATS) * 100,
+        Math.max(0, (analysis.validBeats / HRV_MIN_VALID_BEATS) * 100),
+      )
+    : Math.min(99.8, Math.max(0, (targetSec / HRV_MIN_DURATION_SEC) * 100));
+  const ariaNow = isBeatShortage
+    ? Math.min(analysis.validBeats, HRV_MIN_VALID_BEATS - 1)
+    : collectedSec;
+  const ariaMax = isBeatShortage ? HRV_MIN_VALID_BEATS : HRV_MIN_DURATION_SEC;
+
+  const collectingCopy = formatCollectingCopy(
+    analysis.insufficientReason,
+    isLive,
+    collectedSec,
+  );
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animateSmoothly =
+    isLive &&
+    isExpanded &&
+    analysis.confidence === "insufficient" &&
+    analysis.validBeats > 0 &&
+    !isBeatShortage &&
+    !prefersReducedMotion;
+
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef({ baseSec: targetSec, updatedAt: performance.now() });
+  const visualSecRef = useRef(targetSec);
+
+  // 新しいサンプル到着時に補間の基準点を更新する（ギャップ発生によるリセット時は即時追従）
+  useEffect(() => {
+    const prevBase = anchorRef.current.baseSec;
+    anchorRef.current = { baseSec: targetSec, updatedAt: performance.now() };
+    if (targetSec < prevBase - 1) {
+      visualSecRef.current = targetSec;
+    }
+  }, [targetSec, analysis.validBeats, analysis.durationSec]);
+
+  // 初回ペイント前に初期transformをセットして100%位置での一瞬のちらつきを防ぐ
+  useLayoutEffect(() => {
+    if (!animateSmoothly) {
+      visualSecRef.current = targetSec;
+      return;
+    }
+    const el = progressBarRef.current;
+    if (!el) return;
+    const initialPct = Math.min(
+      99.8,
+      Math.max(0, (visualSecRef.current / HRV_MIN_DURATION_SEC) * 100),
+    );
+    el.style.transform = progressPercentToTransform(initialPct);
+  }, [animateSmoothly, targetSec]);
+
+  // 約1秒間隔のBLE更新のあいだも60fpsで滑らかにプログレスバーを進める
+  useEffect(() => {
+    if (!animateSmoothly) return;
+
+    let rafId = 0;
+    let lastFrameAt = performance.now();
+
+    const tick = (now: number) => {
+      const dtSec = Math.min(0.1, Math.max(0, (now - lastFrameAt) / 1000));
+      lastFrameAt = now;
+
+      const { baseSec, updatedAt } = anchorRef.current;
+      const sinceUpdateSec = Math.max(0, (now - updatedAt) / 1000);
+      const predictedSec = Math.min(
+        HRV_MIN_DURATION_SEC - 0.1,
+        baseSec + Math.min(sinceUpdateSec, PROGRESS_MAX_EXTRAPOLATION_SEC),
+      );
+
+      const diff = predictedSec - visualSecRef.current;
+      if (diff < -2) {
+        visualSecRef.current = predictedSec;
+      } else {
+        const alpha = 1 - Math.exp(-dtSec * 8);
+        visualSecRef.current += diff * alpha;
+      }
+
+      const el = progressBarRef.current;
+      if (el) {
+        const pct = Math.min(
+          99.8,
+          Math.max(0, (visualSecRef.current / HRV_MIN_DURATION_SEC) * 100),
+        );
+        el.style.transform = progressPercentToTransform(pct);
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [animateSmoothly]);
 
   const headerContent = (
     <div
@@ -677,7 +827,7 @@ export function HrvAnalysisPanel({
               })}
             >
               <span className={css({ fontWeight: "medium", color: "fg.secondary" })}>
-                周波数解析に必要なRR間隔データを収集中です
+                {collectingCopy.heading}
               </span>
               <span
                 className={css({
@@ -687,7 +837,7 @@ export function HrvAnalysisPanel({
                   color: "fg.DEFAULT",
                 })}
               >
-                {collectedSec} / {MIN_DURATION_SEC} 秒
+                {collectedLabel}
               </span>
             </div>
             <div
@@ -699,24 +849,24 @@ export function HrvAnalysisPanel({
                 bg: "bg.muted",
               })}
               role="progressbar"
-              aria-valuenow={Math.min(collectedSec, MIN_DURATION_SEC)}
+              aria-valuenow={ariaNow}
               aria-valuemin={0}
-              aria-valuemax={MIN_DURATION_SEC}
+              aria-valuemax={ariaMax}
             >
               <div
+                ref={progressBarRef}
                 className={css({
                   h: "full",
+                  w: "full",
                   rounded: "pill",
                   bg: "brand.solid",
-                  transitionProperty: "width",
-                  transitionDuration: "slow",
+                  willChange: "transform",
                 })}
-                style={{ width: `${progressPercent}%` }}
+                style={animateSmoothly ? undefined : { transform: progressPercentToTransform(staticPercent) }}
               />
             </div>
             <p className={css({ fontSize: "xs", color: "fg.muted" })}>
-              最低 {MIN_DURATION_SEC} 秒から暫定表示を開始します（安定した周波数解析には{" "}
-              {RECOMMENDED_DURATION_SEC / 60} 分以上の計測を推奨）。
+              {collectingCopy.description}
             </p>
           </div>
         )}
@@ -786,7 +936,7 @@ export function HrvAnalysisPanel({
               })}
             >
               <span>
-                解析時間: {Math.round(analysis.durationSec)} 秒 ・ 有効拍数: {analysis.validBeats} 拍
+                解析時間: {Math.floor(analysis.durationSec)} 秒 ・ 有効拍数: {analysis.validBeats} 拍
               </span>
               <span>アーチファクト補正率: {(analysis.artifactRatio * 100).toFixed(1)}%</span>
             </div>

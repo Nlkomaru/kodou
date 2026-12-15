@@ -13,6 +13,7 @@ import {
   bpmHistoryAtom,
   heartRateStatsAtom,
   hrvAnalysisAtom,
+  isConnectedAtom,
   readingAtom,
   rrHistoryAtom,
   statsWindowMsAtom,
@@ -52,6 +53,7 @@ export function DashboardPage() {
   const rrHistory = useAtomValue(rrHistoryAtom);
   const stats = useAtomValue(heartRateStatsAtom);
   const hrvAnalysis = useAtomValue(hrvAnalysisAtom);
+  const isConnected = useAtomValue(isConnectedAtom);
   const statsWindowMs = useAtomValue(statsWindowMsAtom);
   const [demoEnabled, setDemoEnabled] = useAtom(fakeHrEnabledAtom);
   const demoMode = useAtomValue(fakeHrModeAtom);
@@ -133,7 +135,7 @@ export function DashboardPage() {
       )}
       <HrChartPanel title="HR" unit="bpm" current={reading?.bpm ?? null} points={bpmHistory} stats={hrStats} timeDomain={timeDomain} />
       <HrChartPanel title="RR-interval" unit="ms" current={latestRr} points={rrHistory} stats={rrStats} color="var(--kdu-colors-chart-rr, #1677E8)" smooth={false} timeDomain={timeDomain} />
-      <HrvAnalysisPanel analysis={hrvAnalysis} collapsible defaultExpanded />
+      <HrvAnalysisPanel analysis={hrvAnalysis} isLive={isConnected} collapsible defaultExpanded />
     </div>
   );
 }

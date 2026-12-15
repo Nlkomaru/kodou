@@ -3,8 +3,7 @@ import { appendHistory, CHART_WINDOW_MS, computeStats, rrIntervalsToPoints } fro
 import type { HeartRateDevice, HeartRateReading, HeartRateStats, HeartRateStatusEvent, MetricPoint } from "@/lib/heart-rate-types";
 import {
   analyzeHrvFromRrPoints,
-  HRV_HISTORY_LIMIT,
-  HRV_WINDOW_MS,
+  appendHrvRrHistory,
   type HrvFrequencyAnalysis,
 } from "@/lib/hrv-frequency";
 import { fakeHrEnabledAtom, fakeHrModeAtom } from "@/state/fake-hr";
@@ -135,16 +134,11 @@ export const applyReadingAtom = atom(null, (_get, set, reading: HeartRateReading
       ? current
       : appendHistory(current, rrIntervalsToPoints(timestamp, reading.rrIntervalsMs)),
   );
-  set(hrvRrHistoryAtom, (current) => {
-    if (reading.rrIntervalsMs.length === 0) return current;
-    const nextPoints = rrIntervalsToPoints(timestamp, reading.rrIntervalsMs);
-    const combined = [...current, ...nextPoints];
-    const newestTimestamp = Math.max(...combined.map((point) => point.timestamp));
-    return combined
-      .filter((point) => point.timestamp >= newestTimestamp - HRV_WINDOW_MS)
-      .sort((left, right) => left.timestamp - right.timestamp)
-      .slice(-HRV_HISTORY_LIMIT);
-  });
+  set(hrvRrHistoryAtom, (current) =>
+    reading.rrIntervalsMs.length === 0
+      ? current
+      : appendHrvRrHistory(current, rrIntervalsToPoints(timestamp, reading.rrIntervalsMs)),
+  );
 });
 
 // BLE イベント経由の書き込み用。デモモード動作中に遅延到着した実機パケットを弾く。

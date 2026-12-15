@@ -4,10 +4,11 @@ import type { MetricPoint, RecordedHeartRateSample } from "./heart-rate-types.ts
 // HRV解析の標準窓（5分 = 300秒）および最小解析時間（60秒）
 export const HRV_WINDOW_MS = 300_000;
 export const HRV_MIN_DURATION_SEC = 60;
-// リアルタイム解析用に保持するRR間隔の上限点数（約10分相当・最低でも5分以上をカバー）
-export const HRV_HISTORY_LIMIT = 600;
+// リアルタイム解析用に保持するRR間隔の上限点数（240 bpm × 5分 = 1200拍をカバー）
+export const HRV_HISTORY_LIMIT = 1200;
 
 export type HrvConfidence = "insufficient" | "low" | "medium" | "high";
+export type HrvInsufficientReason = "short_duration" | "gap_interrupted" | "few_beats";
 
 export type PsdPoint = {
   freqHz: number;
@@ -16,9 +17,12 @@ export type PsdPoint = {
 
 export type HrvFrequencyAnalysis = {
   durationSec: number;
+  continuousDurationSec: number;
+  longestContinuousDurationSec: number;
   validBeats: number;
   artifactRatio: number;
   confidence: HrvConfidence;
+  insufficientReason: HrvInsufficientReason | null;
   vlfPower: number | null;
   lfPower: number | null;
   hfPower: number | null;
@@ -45,6 +49,7 @@ const MAX_RR_MS = 2000;
 const OUTLIER_THRESHOLD = 0.2;
 const LOCAL_MEDIAN_HALF_WINDOW = 2;
 const MIN_VALID_BEATS_FOR_FREQ = 30;
+export const HRV_MIN_VALID_BEATS = MIN_VALID_BEATS_FOR_FREQ;
 const MIN_BEATS_FOR_TIME_DOMAIN = 4;
 const VLF_MIN_DURATION_SEC = 180;
 
@@ -73,6 +78,12 @@ function round1(value: number): number | null {
 
 function round2(value: number): number | null {
   return roundTo(value, 2);
+}
+
+// 60秒未満の計測値が丸めによって 60.0 秒に繰り上がるのを防ぐため 0.1 秒単位で切り捨てる
+function floor1(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.floor(value * 10) / 10;
 }
 
 // 配列の中央値を計算する
@@ -205,9 +216,9 @@ function computeTimeDomainMetrics(values: number[]): {
   return { rmssdMs, sdnnMs, pnn50 };
 }
 
-// 5秒を超えるギャップで系列を分割し、各区間を4Hz（250ms間隔）で線形補間リサンプリングする
-function resampleSegmentsAt4Hz(points: MetricPoint[]): number[][] {
-  if (points.length < 2) return [];
+// 5秒を超えるギャップで系列を連続区間ごとに分割する
+function splitContinuousSegments(points: MetricPoint[]): MetricPoint[][] {
+  if (points.length === 0) return [];
 
   const segments: MetricPoint[][] = [];
   let current: MetricPoint[] = [points[0]];
@@ -221,6 +232,17 @@ function resampleSegmentsAt4Hz(points: MetricPoint[]): number[][] {
     }
   }
   segments.push(current);
+  return segments;
+}
+
+function segmentDurationSec(seg: MetricPoint[]): number {
+  if (seg.length < 2) return 0;
+  return Math.max(0, (seg[seg.length - 1].timestamp - seg[0].timestamp) / 1000);
+}
+
+// 各連続区間を4Hz（250ms間隔）で線形補間リサンプリングする
+function resampleSegmentsAt4Hz(segments: MetricPoint[][]): number[][] {
+  if (segments.length === 0) return [];
 
   const resampledSegments: number[][] = [];
 
@@ -230,10 +252,12 @@ function resampleSegmentsAt4Hz(points: MetricPoint[]): number[][] {
     const tEnd = seg[seg.length - 1].timestamp;
     if (tEnd <= tStart) continue;
 
+    const sampleCount = Math.floor((tEnd - tStart) / RESAMPLE_DT_MS) + 1;
     const out: number[] = [];
     let j = 0;
 
-    for (let t = tStart; t <= tEnd; t += RESAMPLE_DT_MS) {
+    for (let idx = 0; idx < sampleCount; idx += 1) {
+      const t = tStart + idx * RESAMPLE_DT_MS;
       while (j + 1 < seg.length && seg[j + 1].timestamp < t) {
         j += 1;
       }
@@ -468,16 +492,29 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
     validBeats >= 2
       ? Math.max(0, (cleaned[validBeats - 1].timestamp - cleaned[0].timestamp) / 1000)
       : 0;
-  const durationSec = round1(rawDurationSec) ?? 0;
+  const durationSec = floor1(rawDurationSec);
+
+  const segments = splitContinuousSegments(cleaned);
+  const rawLatestContinuousSec =
+    segments.length > 0 ? segmentDurationSec(segments[segments.length - 1]) : 0;
+  const rawLongestContinuousSec = segments.reduce(
+    (max, seg) => Math.max(max, segmentDurationSec(seg)),
+    0,
+  );
+  const continuousDurationSec = floor1(rawLatestContinuousSec);
+  const longestContinuousDurationSec = floor1(rawLongestContinuousSec);
 
   const { rmssdMs, sdnnMs, pnn50 } = computeTimeDomainMetrics(cleaned.map((p) => p.value));
   const confidence = determineConfidence(rawDurationSec, validBeats);
 
-  const insufficientResult = (): HrvFrequencyAnalysis => ({
+  const insufficientResult = (reason: HrvInsufficientReason): HrvFrequencyAnalysis => ({
     durationSec,
+    continuousDurationSec,
+    longestContinuousDurationSec,
     validBeats,
     artifactRatio,
     confidence: "insufficient",
+    insufficientReason: reason,
     vlfPower: null,
     lfPower: null,
     hfPower: null,
@@ -492,17 +529,23 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
   });
 
   if (confidence === "insufficient") {
-    return insufficientResult();
+    const reason: HrvInsufficientReason =
+      rawLongestContinuousSec >= HRV_MIN_DURATION_SEC && validBeats < MIN_VALID_BEATS_FOR_FREQ
+        ? "few_beats"
+        : segments.length > 1
+          ? "gap_interrupted"
+          : "short_duration";
+    return insufficientResult(reason);
   }
 
-  const resampledSegments = resampleSegmentsAt4Hz(cleaned);
+  const resampledSegments = resampleSegmentsAt4Hz(segments);
   if (resampledSegments.length === 0) {
-    return insufficientResult();
+    return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
   }
 
   const psdArray = computeWelchPsd(resampledSegments);
   if (!psdArray) {
-    return insufficientResult();
+    return insufficientResult(segments.length > 1 ? "gap_interrupted" : "short_duration");
   }
 
   const df = RESAMPLE_FS_HZ / FFT_SIZE;
@@ -532,9 +575,12 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
 
   return {
     durationSec,
+    continuousDurationSec,
+    longestContinuousDurationSec,
     validBeats,
     artifactRatio,
     confidence,
+    insufficientReason: null,
     vlfPower,
     lfPower,
     hfPower,
@@ -547,6 +593,28 @@ export function analyzeHrvFromRrPoints(points: MetricPoint[]): HrvFrequencyAnaly
     sdnnMs,
     psd,
   };
+}
+
+// リアルタイム解析用に直近5分間のRR間隔履歴を更新する（境界の1拍を残して300秒満了を保証）
+export function appendHrvRrHistory(current: MetricPoint[], next: MetricPoint[]): MetricPoint[] {
+  if (next.length === 0) return current;
+
+  const sorted = [...current, ...next].sort((left, right) => left.timestamp - right.timestamp);
+  const newestTimestamp = sorted[sorted.length - 1].timestamp;
+  const cutoff = newestTimestamp - HRV_WINDOW_MS;
+
+  let firstInWindow = sorted.findIndex((point) => point.timestamp >= cutoff);
+  if (firstInWindow === -1) return [];
+
+  if (
+    firstInWindow > 0 &&
+    sorted[firstInWindow].timestamp > cutoff &&
+    cutoff - sorted[firstInWindow - 1].timestamp <= MAX_RR_MS
+  ) {
+    firstInWindow -= 1;
+  }
+
+  return sorted.slice(firstInWindow).slice(-HRV_HISTORY_LIMIT);
 }
 
 // 録音サンプル列から時系列順のRR間隔点群を抽出する
