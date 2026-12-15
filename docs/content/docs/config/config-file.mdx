@@ -49,7 +49,7 @@ osc {
 | `hrFloatMode` | `"signed"` | `HRFloat` の範囲。`"signed"` は `-1.0`〜`1.0`、`"unsigned"` は `0.0`〜`1.0` |
 | `averageWindowMs` | `10000` | `HRAverage` を計算する対象期間（ms） |
 | `beatPulseMs` | `120` | `BeatPulse` を `true` にしてから `false` へ戻すまでの時間（ms） |
-| `rrTwitchThresholdMs` | `50` | 連続する [RR間隔](/docs/metrics/rr-interval) の差がこの値を超えたときに `RRTwitchUp` / `RRTwitchDown` を発火させる |
+| `rrTwitchThresholdMs` | `50` | 連続する [RR間隔](/metrics/rr-interval) の差がこの値を超えたときに `RRTwitchUp` / `RRTwitchDown` を発火させる |
 | `disconnectTimeoutSecs` | `60` | 心拍センサーが切断されてから、この秒数だけ再接続できないとモニタリングを自動停止します。`0` にすると自動停止せず、無限に再接続を試み続けます |
 
 ### 自動停止のふるまい
@@ -113,7 +113,7 @@ VRCOSC に対応するパラメータが無いものは、Kodou 標準アドレ�
 | `beatPulse` | （既定では送信しない） |
 | `rrTwitchUp` / `rrTwitchDown` / `activity` | （既定では送信しない） |
 
-各パラメータの型と意味は [送信される情報](/docs/osc) を参照してください。
+各パラメータの型と意味は [送信される情報](/osc) を参照してください。
 
 :::warn
 `beatToggle` と `beatPulse` は、VRCOSC ではどちらも `Beat` に対応します。

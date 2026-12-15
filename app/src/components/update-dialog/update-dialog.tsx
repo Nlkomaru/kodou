@@ -1,9 +1,14 @@
-import { Download, RefreshCw, X } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { useAtomValue } from "jotai";
 import {
-  Button, Dialog, DialogSurface, DialogBody, DialogTitle,
-  DialogContent, DialogActions,
-} from "@fluentui/react-components";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { updateErrorAtom, updateInfoAtom, updateProgressAtom, updateStageAtom } from "@/state/updater";
 
 type UpdateDialogProps = {
@@ -27,45 +32,45 @@ export function UpdateDialog({ onInstall, onRestart, onDismiss }: UpdateDialogPr
   const isDownloading = stage === "downloading";
 
   return (
-    <Dialog open={open} modalType={isDownloading ? "alert" : "modal"}
-      onOpenChange={(_event, data) => { if (!data.open && !isDownloading) onDismiss(); }}>
-      <DialogSurface>
-        <DialogBody>
-          <DialogTitle action={!isDownloading ? (
-            <Button appearance="subtle" icon={<X size={16} />} aria-label="閉じる" onClick={onDismiss} />
-          ) : null}>
-            {/* DialogTitle に icon スロットは無いため、本文側で小さめのアイコンを添えるだけにする。 */}
-            {isDownloading ? <RefreshCw className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+    <Dialog open={open} onOpenChange={(next) => { if (!next && !isDownloading) onDismiss(); }}>
+      <DialogContent
+        showCloseButton={!isDownloading}
+        onEscapeKeyDown={(e) => { if (isDownloading) e.preventDefault(); }}
+        onInteractOutside={(e) => { if (isDownloading) e.preventDefault(); }}
+      >
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {isDownloading ? <RefreshCw className="size-4 animate-spin" /> : <Download className="size-4" />}
             {stage === "available" && `新しいバージョン ${info?.version} が利用できます`}
             {stage === "downloading" && "アップデートをダウンロードしています…"}
             {stage === "ready" && "アップデートの準備ができました"}
             {stage === "error" && "アップデートに失敗しました"}
           </DialogTitle>
-          <DialogContent className="whitespace-pre-wrap">
+          <DialogDescription className="whitespace-pre-wrap">
             {stage === "available" && (info?.notes || "リリースノートはありません。")}
             {stage === "downloading" &&
               (progress === null ? "しばらくお待ちください。" : `${Math.round(progress * 100)}% 完了`)}
             {stage === "ready" && "アプリを再起動すると新しいバージョンが適用されます。"}
             {stage === "error" && error}
-          </DialogContent>
-        <DialogActions>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
           {stage === "available" && (
             <>
-              <Button appearance="subtle" onClick={onDismiss}>
+              <Button variant="ghost" onClick={onDismiss}>
                 あとで
               </Button>
-              <Button appearance="primary" onClick={onInstall}>今すぐ更新</Button>
+              <Button onClick={onInstall}>今すぐ更新</Button>
             </>
           )}
-          {stage === "ready" && <Button appearance="primary" onClick={onRestart}>再起動して適用</Button>}
+          {stage === "ready" && <Button onClick={onRestart}>再起動して適用</Button>}
           {stage === "error" && (
-            <Button appearance="subtle" onClick={onDismiss}>
+            <Button variant="ghost" onClick={onDismiss}>
               閉じる
             </Button>
           )}
-        </DialogActions>
-        </DialogBody>
-      </DialogSurface>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

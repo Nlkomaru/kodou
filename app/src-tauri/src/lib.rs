@@ -235,6 +235,15 @@ fn list_recordings(app: AppHandle) -> Result<Vec<recorder::RecordingFile>, Strin
     recorder::list_recordings(&app)
 }
 
+// 指定された記録ファイル(.parquet / .arrow)から全心拍サンプルを読み出す（履歴リプレイ用）。
+#[tauri::command]
+fn read_recording_data(
+    app: AppHandle,
+    path: String,
+) -> Result<Vec<recorder::RecordedHeartRateSample>, String> {
+    recorder::read_recording_data(&app, &path)
+}
+
 #[tauri::command]
 fn stop_heart_rate_monitor(state: State<'_, HeartRateMonitorState>) -> Result<(), String> {
     stop_current_monitor(&state);
@@ -327,6 +336,7 @@ pub fn run() {
             start_heart_rate_monitor,
             stop_heart_rate_monitor,
             list_recordings,
+            read_recording_data,
             osc::configure_osc,
             osc::send_osc,
             config::get_config,

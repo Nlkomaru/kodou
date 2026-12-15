@@ -1,0 +1,240 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { gunzipSync } from "node:zlib";
+import {
+  analyzeHrvFromRrPoints,
+  analyzeRecordingHrv,
+  extractRrPointsFromSamples,
+} from "./hrv-frequency.ts";
+import type { MetricPoint, RecordedHeartRateSample } from "./heart-rate-types.ts";
+
+// 指定秒数分の合成RR間隔点群を生成する（デフォルト: 850 + 30*sin(0.10Hz) + 20*sin(0.25Hz)）
+function generateSyntheticRrPoints(
+  durationSec: number,
+  rrFn: (tSec: number) => number = (tSec) =>
+    850 + 30 * Math.sin(2 * Math.PI * 0.1 * tSec) + 20 * Math.sin(2 * Math.PI * 0.25 * tSec),
+  startMs = 1_000_000,
+): MetricPoint[] {
+  const points: MetricPoint[] = [];
+  let tMs = 0;
+  while (tMs <= durationSec * 1000) {
+    const rr = rrFn(tMs / 1000);
+    points.push({ timestamp: startMs + tMs, value: rr });
+    tMs += rr;
+  }
+  return points;
+}
+
+test("computes LF, HF, and LF/HF within ±15% for synthetic 0.10Hz + 0.25Hz signal", () => {
+  const points = generateSyntheticRrPoints(320);
+  const result = analyzeHrvFromRrPoints(points);
+
+  assert.equal(result.confidence, "high");
+  assert.ok(result.lfPower !== null);
+  assert.ok(result.hfPower !== null);
+  assert.ok(result.lfHfRatio !== null);
+  assert.ok(result.vlfPower !== null);
+  assert.ok(result.totalPower !== null);
+  assert.ok(result.lfNu !== null);
+  assert.ok(result.hfNu !== null);
+
+  // 理論値: LF = 30^2 / 2 = 450, HF = 20^2 / 2 = 200。
+  // ただし約850ms間隔の離散拍を4Hzへ線形補間するため、sinc^4(f * 0.85) の減衰を受け、
+  // LF ≈ 429 (450 * 0.953), HF ≈ 148 (200 * 0.740), LF/HF ≈ 2.90 となる。
+  const expectedLf = 450 * 0.953;
+  const expectedHf = 200 * 0.74;
+  const expectedRatio = expectedLf / expectedHf;
+  assert.ok(
+    result.lfPower >= expectedLf * 0.85 && result.lfPower <= expectedLf * 1.15,
+    `Expected lfPower near ${expectedLf.toFixed(1)} (±15%), got ${result.lfPower}`,
+  );
+  assert.ok(
+    result.hfPower >= expectedHf * 0.85 && result.hfPower <= expectedHf * 1.15,
+    `Expected hfPower near ${expectedHf.toFixed(1)} (±15%), got ${result.hfPower}`,
+  );
+  assert.ok(
+    result.lfHfRatio >= expectedRatio * 0.85 && result.lfHfRatio <= expectedRatio * 1.15,
+    `Expected lfHfRatio near ${expectedRatio.toFixed(2)} (±15%), got ${result.lfHfRatio}`,
+  );
+
+  // 4Hz相当（250ms間隔）で密にサンプリングした場合は補間減衰がなく、理論値 450 / 200 / 2.25 (±15%) に一致する
+  const densePoints: MetricPoint[] = [];
+  for (let tMs = 0; tMs <= 320_000; tMs += 250) {
+    const tSec = tMs / 1000;
+    const rr = 850 + 30 * Math.sin(2 * Math.PI * 0.1 * tSec) + 20 * Math.sin(2 * Math.PI * 0.25 * tSec);
+    densePoints.push({ timestamp: 1_000_000 + tMs, value: rr });
+  }
+  const denseResult = analyzeHrvFromRrPoints(densePoints);
+  assert.ok(denseResult.lfPower !== null && denseResult.lfPower >= 450 * 0.85 && denseResult.lfPower <= 450 * 1.15);
+  assert.ok(denseResult.hfPower !== null && denseResult.hfPower >= 200 * 0.85 && denseResult.hfPower <= 200 * 1.15);
+  assert.ok(denseResult.lfHfRatio !== null && denseResult.lfHfRatio >= 2.25 * 0.85 && denseResult.lfHfRatio <= 2.25 * 1.15);
+
+  // PSD範囲が 0.0 .. 0.50 Hz であり、NaN/Infinity を含まないこと
+  assert.ok(result.psd.length > 0);
+  assert.equal(result.psd[0].freqHz, 0);
+  assert.ok(result.psd[result.psd.length - 1].freqHz <= 0.5);
+  for (const pt of result.psd) {
+    assert.ok(Number.isFinite(pt.freqHz) && Number.isFinite(pt.power));
+  }
+});
+
+test("detects and interpolates spike artifacts and out-of-range beats", () => {
+  const cleanPoints = generateSyntheticRrPoints(320);
+  const cleanResult = analyzeHrvFromRrPoints(cleanPoints);
+
+  // 生理学的範囲外（250ms, 2500ms）および局所中央値から20%超のスパイク（1500ms）を混入
+  const noisyPoints = cleanPoints.map((p, idx) => {
+    if (idx === 40) return { ...p, value: 250 };
+    if (idx === 80) return { ...p, value: 2500 };
+    if (idx === 120 || idx === 200) return { ...p, value: 1500 };
+    return { ...p };
+  });
+
+  const noisyResult = analyzeHrvFromRrPoints(noisyPoints);
+  assert.ok(noisyResult.artifactRatio > 0);
+  assert.ok(noisyResult.lfPower !== null && cleanResult.lfPower !== null);
+  assert.ok(noisyResult.hfPower !== null && cleanResult.hfPower !== null);
+
+  // スパイク補間によりLF・HFパワーが大きく崩れないこと
+  assert.ok(Math.abs(noisyResult.lfPower - cleanResult.lfPower) / cleanResult.lfPower < 0.15);
+  assert.ok(Math.abs(noisyResult.hfPower - cleanResult.hfPower) / cleanResult.hfPower < 0.15);
+});
+
+test("returns insufficient confidence under 60s while preserving time-domain metrics", () => {
+  const shortPoints = generateSyntheticRrPoints(45);
+  const result = analyzeHrvFromRrPoints(shortPoints);
+
+  assert.equal(result.confidence, "insufficient");
+  assert.equal(result.vlfPower, null);
+  assert.equal(result.lfPower, null);
+  assert.equal(result.hfPower, null);
+  assert.equal(result.totalPower, null);
+  assert.equal(result.lfHfRatio, null);
+  assert.equal(result.lfNu, null);
+  assert.equal(result.hfNu, null);
+  assert.deepEqual(result.psd, []);
+
+  // 4拍以上あるため時間領域指標は算出される
+  assert.ok(result.rmssdMs !== null);
+  assert.ok(result.sdnnMs !== null);
+  assert.ok(result.pnn50 !== null);
+});
+
+test("computes pNN50 accurately for known successive RR differences", () => {
+  // 800msと860msを交互に並べる（すべての隣接差が60ms > 50ms => pNN50 = 100%）
+  const points: MetricPoint[] = [];
+  let ts = 10_000;
+  for (let i = 0; i < 40; i += 1) {
+    const val = i % 2 === 0 ? 800 : 860;
+    points.push({ timestamp: ts, value: val });
+    ts += val;
+  }
+  const result = analyzeHrvFromRrPoints(points);
+  assert.equal(result.pnn50, 100);
+  assert.equal(result.rmssdMs, 60);
+});
+
+test("splits segments on gaps > 5 seconds without interpolating across the gap", () => {
+  // 150秒 + 8秒ギャップ + 150秒 の計308秒データ
+  const seg1 = generateSyntheticRrPoints(150, undefined, 1_000_000);
+  const seg2Start = seg1[seg1.length - 1].timestamp + 8_000;
+  const seg2 = generateSyntheticRrPoints(150, undefined, seg2Start);
+  const combined = [...seg1, ...seg2];
+
+  const result = analyzeHrvFromRrPoints(combined);
+  assert.equal(result.confidence, "high");
+  assert.ok(result.lfPower !== null && result.lfPower >= 350 && result.lfPower <= 520);
+  assert.ok(result.hfPower !== null && result.hfPower >= 120 && result.hfPower <= 230);
+
+  // 35秒 + 8秒ギャップ + 35秒 の場合、合計時間は78秒だが各区間が60秒未満のため周波数解析は不可
+  const short1 = generateSyntheticRrPoints(35, undefined, 2_000_000);
+  const short2Start = short1[short1.length - 1].timestamp + 8_000;
+  const short2 = generateSyntheticRrPoints(35, undefined, short2Start);
+  const shortSplit = analyzeHrvFromRrPoints([...short1, ...short2]);
+  assert.equal(shortSplit.confidence, "insufficient");
+  assert.equal(shortSplit.lfPower, null);
+});
+
+test("extractRrPointsFromSamples and analyzeRecordingHrv generate sliding timeline for >300s recordings", () => {
+  // 480秒（8分）の録音サンプル列を構築
+  const rawPoints = generateSyntheticRrPoints(480, undefined, 5_000_000);
+  const samples: RecordedHeartRateSample[] = [];
+
+  // 2拍ずつパケットにまとめてサンプル化（逆順入力でも時系列に整列されるか検証）
+  for (let i = 0; i + 1 < rawPoints.length; i += 2) {
+    samples.push({
+      deviceId: "test-device",
+      bpm: 71,
+      rrIntervalsMs: [rawPoints[i].value, rawPoints[i + 1].value],
+      energyExpended: null,
+      sensorContactDetected: true,
+      batteryPercent: 100,
+      timestampMs: rawPoints[i + 1].timestamp,
+    });
+  }
+  const reversedSamples = [...samples].reverse();
+
+  const extracted = extractRrPointsFromSamples(reversedSamples);
+  assert.ok(extracted.length === samples.length * 2);
+  for (let i = 1; i < extracted.length; i += 1) {
+    assert.ok(extracted[i].timestamp >= extracted[i - 1].timestamp);
+  }
+
+  const { overall, timeline } = analyzeRecordingHrv(reversedSamples);
+  assert.equal(overall.confidence, "high");
+  assert.ok(timeline.length >= 3, `Expected >= 3 timeline points for 480s recording, got ${timeline.length}`);
+  for (const pt of timeline) {
+    assert.ok(Number.isFinite(pt.lfHfRatio) && pt.lfHfRatio > 0);
+    assert.ok(Number.isFinite(pt.lfPower) && pt.lfPower > 0);
+    assert.ok(Number.isFinite(pt.hfPower) && pt.hfPower > 0);
+  }
+});
+
+test("analyzes real recorded session fixture end-to-end", () => {
+  const gz = readFileSync(new URL("./__fixtures__/2026-12-14_1.json.gz", import.meta.url));
+  const samples = JSON.parse(gunzipSync(gz).toString("utf8")) as RecordedHeartRateSample[];
+  assert.equal(samples.length, 5882);
+
+  const rrPoints = extractRrPointsFromSamples(samples);
+  assert.equal(rrPoints.length, 5163);
+  for (let i = 1; i < rrPoints.length; i += 1) {
+    assert.ok(rrPoints[i].timestamp >= rrPoints[i - 1].timestamp);
+  }
+
+  const { overall, timeline } = analyzeRecordingHrv(samples);
+  assert.equal(overall.confidence, "high");
+  assert.equal(overall.validBeats, 5163);
+  assert.ok(overall.artifactRatio > 0 && overall.artifactRatio < 0.05);
+
+  const numericMetrics = [
+    overall.vlfPower,
+    overall.lfPower,
+    overall.hfPower,
+    overall.totalPower,
+    overall.lfHfRatio,
+    overall.lfNu,
+    overall.hfNu,
+    overall.pnn50,
+    overall.rmssdMs,
+    overall.sdnnMs,
+  ];
+  for (const value of numericMetrics) {
+    assert.ok(value !== null && Number.isFinite(value));
+  }
+
+  assert.ok(overall.lfPower! >= 400 && overall.lfPower! <= 560);
+  assert.ok(overall.hfPower! >= 130 && overall.hfPower! <= 200);
+  assert.ok(overall.lfHfRatio! >= 2.4 && overall.lfHfRatio! <= 3.4);
+  assert.ok(overall.rmssdMs! >= 38 && overall.rmssdMs! <= 47);
+  assert.ok(overall.sdnnMs! >= 46 && overall.sdnnMs! <= 56);
+  assert.ok(overall.pnn50! >= 12 && overall.pnn50! <= 18);
+
+  assert.equal(overall.psd.length, 129);
+  assert.ok(timeline.length >= 60);
+  for (const pt of timeline) {
+    assert.ok(Number.isFinite(pt.lfHfRatio) && pt.lfHfRatio > 0);
+    assert.ok(Number.isFinite(pt.lfPower) && pt.lfPower > 0);
+    assert.ok(Number.isFinite(pt.hfPower) && pt.hfPower > 0);
+  }
+});

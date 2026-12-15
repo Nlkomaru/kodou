@@ -1,6 +1,6 @@
-import { Fragment } from "react";
-import { ChartColumn, Circle, FileText, FolderOpen } from "lucide-react";
-import { Badge, Button, Card, Divider } from "@fluentui/react-components";
+import { Activity, ChartColumn, Circle, FileText, FolderOpen, Play, Square } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { RecordingFile } from "@/lib/heart-rate-types";
 import {
   formatBpm,
@@ -15,16 +15,32 @@ export interface RecordingListProps {
   recordings: RecordingFile[];
   // 記録中のファイルパス。一覧の中で該当行に「記録中」を出すために使う。
   activePath?: string | null;
+  // リプレイ再生中のファイルパス。該当行のボタンを「停止」に切り替える。
+  replayingPath?: string | null;
   // ファイルをOSのエクスプローラーで開く。
   onReveal: (path: string) => void;
+  // 指定ファイルで履歴リプレイを開始する。
+  onReplay?: (recording: RecordingFile) => void;
+  // 履歴リプレイを停止する。
+  onStopReplay?: () => void;
+  // 指定ファイルのHRV周波数解析を実行する。
+  onAnalyze?: (recording: RecordingFile) => void;
 }
 
-export function RecordingList({ recordings, activePath, onReveal }: RecordingListProps) {
+export function RecordingList({
+  recordings,
+  activePath,
+  replayingPath,
+  onReveal,
+  onReplay,
+  onStopReplay,
+  onAnalyze,
+}: RecordingListProps) {
   if (recordings.length === 0) {
     return (
-      <div className="flex min-h-64 flex-col items-center justify-center gap-2 text-center">
+      <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl bg-muted/40 p-8 text-center">
         <ChartColumn className="size-8 text-muted-foreground" aria-hidden="true" />
-        <p className="text-sm font-semibold text-secondary-foreground">まだ記録がありません。</p>
+        <p className="text-sm font-medium text-secondary-foreground">まだ記録がありません。</p>
         <p className="text-xs text-muted-foreground">
           心拍センサーへ接続すると、Parquetファイルとして自動で記録されます。
         </p>
@@ -33,27 +49,26 @@ export function RecordingList({ recordings, activePath, onReveal }: RecordingLis
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {groupRecordingsByDate(recordings).map((group) => (
         <section key={group.date} className="flex flex-col gap-2">
-          <h2 className="text-xs font-semibold text-muted-foreground">
+          <h2 className="text-xs font-medium text-muted-foreground">
             {formatRecordingDate(group.date)}
           </h2>
-          {/* 記録は1つの面にまとめ、行の間は区切り線で仕切る。 */}
-          <Card appearance="filled" className="min-w-0">
-            <ul className="flex flex-col">
-              {group.recordings.map((recording, index) => (
-                <Fragment key={recording.path}>
-                  {index > 0 && <Divider />}
-                  <RecordingRow
-                    recording={recording}
-                    isRecording={recording.path === activePath}
-                    onReveal={onReveal}
-                  />
-                </Fragment>
-              ))}
-            </ul>
-          </Card>
+          <ul className="flex flex-col gap-1.5">
+            {group.recordings.map((recording) => (
+              <RecordingRow
+                key={recording.path}
+                recording={recording}
+                isRecording={recording.path === activePath}
+                isReplaying={recording.path === replayingPath}
+                onReveal={onReveal}
+                onReplay={onReplay}
+                onStopReplay={onStopReplay}
+                onAnalyze={onAnalyze}
+              />
+            ))}
+          </ul>
         </section>
       ))}
     </div>
@@ -63,14 +78,26 @@ export function RecordingList({ recordings, activePath, onReveal }: RecordingLis
 interface RecordingRowProps {
   recording: RecordingFile;
   isRecording: boolean;
+  isReplaying: boolean;
   onReveal: (path: string) => void;
+  onReplay?: (recording: RecordingFile) => void;
+  onStopReplay?: () => void;
+  onAnalyze?: (recording: RecordingFile) => void;
 }
 
-function RecordingRow({ recording, isRecording, onReveal }: RecordingRowProps) {
+function RecordingRow({
+  recording,
+  isRecording,
+  isReplaying,
+  onReveal,
+  onReplay,
+  onStopReplay,
+  onAnalyze,
+}: RecordingRowProps) {
   const { summary } = recording;
 
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="flex items-center gap-3 rounded-xl bg-muted/40 px-6 py-4">
       <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium text-secondary-foreground">
@@ -94,23 +121,42 @@ function RecordingRow({ recording, isRecording, onReveal }: RecordingRowProps) {
           </dl>
         )}
         {isRecording && (
-          <Badge
-            appearance="tint"
-            color="subtle"
-            shape="circular"
-            size="medium"
-            className="gap-1.5"
-          >
+          <Badge variant="secondary" className="gap-1.5">
             <Circle className="size-2 animate-pulse fill-red-500 text-red-500" aria-hidden="true" />
             記録中
           </Badge>
         )}
+        {onAnalyze && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRecording}
+            onClick={() => onAnalyze(recording)}
+          >
+            <Activity aria-hidden="true" />
+            解析
+          </Button>
+        )}
+        {onReplay && (
+          <Button
+            type="button"
+            variant={isReplaying ? "default" : "outline"}
+            size="sm"
+            disabled={isRecording}
+            onClick={() => (isReplaying ? onStopReplay?.() : onReplay(recording))}
+          >
+            {isReplaying ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+            {isReplaying ? "停止" : "リプレイ"}
+          </Button>
+        )}
         <Button
-          appearance="outline"
-          icon={<FolderOpen className="size-4" aria-hidden="true" />}
+          variant="outline"
+          size="sm"
           onClick={() => onReveal(recording.path)}
           title={recording.path}
         >
+          <FolderOpen aria-hidden="true" />
           フォルダで開く
         </Button>
       </div>

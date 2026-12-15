@@ -2,13 +2,15 @@ import {
   Activity,
   Battery,
   ChartColumn,
+  ChevronRight,
   Radio,
   Settings,
   Wifi,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { Tab, TabList } from "@fluentui/react-components";
+import { Button } from "@/components/ui/button";
+import kodouLogo from "@/assets/kodou-logo.png";
 
 export interface SidebarNavItem {
   id: string;
@@ -52,16 +54,23 @@ export function Sidebar({
   return (
     <div className="flex h-full w-[280px] flex-col justify-between border-r border-border bg-background px-4 py-6">
       <div className="flex flex-col gap-4">
-        {/* タイトル: 下のナビゲーションと同じ px-4 の内側余白に揃える。 */}
-        <div className="px-4">
-          <span className="block text-2xl font-bold leading-8 text-foreground">Kodou</span>
-          <span className="block text-xs text-secondary-foreground">Heart rate monitor</span>
+        {/* Logo: 下のナビゲーションと同じ px-4 の内側余白に揃える。 */}
+        <div className="flex items-center gap-4 px-4">
+          <img
+            src={kodouLogo}
+            alt="Kodou"
+            className="size-12 rounded-md"
+          />
+          <div className="flex flex-col">
+            <span className="text-2xl font-bold leading-8 text-foreground">Kodou</span>
+            <span className="text-xs text-secondary-foreground">Heart rate monitor</span>
+          </div>
         </div>
 
         {/* Status: ナビゲーション項目と横幅・左端を揃えるため、外側の余白は付けない。 */}
         <div>
           {(() => {
-            const isConnected = status === "接続済み";
+            const isConnected = status === "接続済み" || status.startsWith("デモ");
             const isTransitional = status.includes("中");
             const bgClass = isConnected ? "bg-status-connected-bg" : "bg-secondary";
             const dotClass = isConnected
@@ -86,28 +95,32 @@ export function Sidebar({
           })()}
         </div>
 
-        {/* Navigation: 全幅・左寄せのリストは Fluent の縦向き TabList がそのまま担う。
-            選択状態・フォーカス移動は Fluent 側が管理するので aria-current は持たない。 */}
-        <TabList
-          vertical
-          size="large"
-          aria-label="メインナビゲーション"
-          selectedValue={activeItem}
-          onTabSelect={(_, data) => onNavigate?.(String(data.value))}
-        >
+        {/* Navigation */}
+        <nav className="flex flex-col gap-0.5">
           {items.map((item) => {
             const Icon = item.icon;
+            const isActive = item.id === activeItem;
             return (
-              <Tab
+              <Button
                 key={item.id}
-                value={item.id}
-                icon={<Icon className="size-4" aria-hidden="true" />}
+                type="button"
+                variant="ghost"
+                onClick={() => onNavigate?.(item.id)}
+                aria-current={isActive ? "page" : undefined}
+                className={
+                  "h-auto w-full justify-start gap-3 px-4 py-2.5 text-base font-medium " +
+                  (isActive
+                    ? "bg-secondary text-foreground"
+                    : "text-secondary-foreground hover:bg-secondary/50")
+                }
               >
-                {item.label}
-              </Tab>
+                <Icon className="size-4" aria-hidden="true" />
+                <span className="flex-1 text-left">{item.label}</span>
+                {isActive && <ChevronRight className="size-3" aria-hidden="true" />}
+              </Button>
             );
           })}
-        </TabList>
+        </nav>
       </div>
 
       {/* Bottom stats */}

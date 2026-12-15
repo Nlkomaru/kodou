@@ -4,10 +4,10 @@ import { useSetAtom } from "jotai";
 import { isTauriRuntime } from "@/lib/heart-rate";
 import type { HeartRateReading, HeartRateStatusEvent } from "@/lib/heart-rate-types";
 import { saveMonitorStopped } from "@/lib/startup";
-import { applyReadingAtom, errorAtom, recordingPathAtom, setTauriUnavailableAtom, statusAtom } from "@/state/heart-rate";
+import { applyBleReadingAtom, errorAtom, recordingPathAtom, setTauriUnavailableAtom, statusAtom } from "@/state/heart-rate";
 
 export function useHeartRateEvents() {
-  const applyReading = useSetAtom(applyReadingAtom);
+  const applyReading = useSetAtom(applyBleReadingAtom);
   const setError = useSetAtom(errorAtom);
   const setStatus = useSetAtom(statusAtom);
   const setRecordingPath = useSetAtom(recordingPathAtom);

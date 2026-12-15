@@ -5,6 +5,10 @@
   "packageManager": "pnpm@12.18.0",
   "scripts": {
     "dev": "pnpm --dir app tauri dev",
-    "docs": "pnpm --dir docs dev"
+    "docs": "pnpm --dir docs dev",
+    "env:check": "varlock load"
+  },
+  "devDependencies": {
+    "varlock": "1.26.0"
   }
 }

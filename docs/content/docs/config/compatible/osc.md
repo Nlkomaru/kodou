@@ -35,7 +35,7 @@ compatibility {
 }
 ```
 
-書式の詳細は [設定ファイル](/docs/config/config-file) を参照してください。
+書式の詳細は [設定ファイル](/config/config-file) を参照してください。
 
 :::warn
 VRCOSC 本体と Kodou を同時に起動すると、同じ Avatar Parameter へ両方から送信することになり値が競合します。

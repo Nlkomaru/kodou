@@ -11,8 +11,8 @@ use arrow_array::builder::{
     UInt8Builder,
 };
 use arrow_array::cast::AsArray;
-use arrow_array::types::{Int64Type, UInt16Type};
-use arrow_array::RecordBatch;
+use arrow_array::types::{Int64Type, UInt16Type, UInt32Type, UInt8Type};
+use arrow_array::{Array, RecordBatch};
 use arrow_ipc::reader::StreamReader;
 use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, Schema};
@@ -455,6 +455,142 @@ fn read_summary_ipc(path: &Path) -> Option<RecordingSummary> {
     acc.finish()
 }
 
+// 履歴リプレイ用に記録ファイルから読み出す1件分のサンプル。
+// HeartRateReading と同じフィールドに加え、再生間隔の計算に使う timestamp_ms を持つ。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedHeartRateSample {
+    pub timestamp_ms: i64,
+    #[serde(flatten)]
+    pub reading: HeartRateReading,
+}
+
+// アプリのデータ保存先配下の記録ファイル(.parquet / .arrow)から全行を読み出す。
+// パストラバーサルを防ぐため、recordings_dir 配下に正規化できたファイルだけを許可する。
+pub fn read_recording_data(
+    app: &AppHandle,
+    path: &str,
+) -> Result<Vec<RecordedHeartRateSample>, String> {
+    let root = recordings_dir(app)?
+        .canonicalize()
+        .map_err(|error| format!("記録保存先を確認できませんでした: {error}"))?;
+    let target = PathBuf::from(path)
+        .canonicalize()
+        .map_err(|error| format!("記録ファイルを開けませんでした: {error}"))?;
+    if !target.starts_with(&root) {
+        return Err("記録保存先以外のファイルは読み込めません".to_string());
+    }
+    read_recording_data_from_path(&target)
+}
+
+// 指定パスの .parquet または .arrow から心拍サンプルを時系列順に読み出す。
+// Tauri に依存しないため、単体テストからも直接呼び出せる。
+pub fn read_recording_data_from_path(path: &Path) -> Result<Vec<RecordedHeartRateSample>, String> {
+    let ext = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .ok_or_else(|| "記録ファイルの拡張子を判定できませんでした".to_string())?;
+
+    let batches = if ext == FINAL_EXT {
+        let file =
+            File::open(path).map_err(|error| format!("記録ファイルを開けませんでした: {error}"))?;
+        let reader = ParquetRecordBatchReaderBuilder::try_new(file)
+            .and_then(|builder| builder.build())
+            .map_err(|error| format!("Parquetファイルを読み込めませんでした: {error}"))?;
+        reader
+            .collect::<Result<Vec<RecordBatch>, _>>()
+            .map_err(|error| format!("Parquetデータの展開に失敗しました: {error}"))?
+    } else if ext == IN_PROGRESS_EXT {
+        let file =
+            File::open(path).map_err(|error| format!("記録ファイルを開けませんでした: {error}"))?;
+        let reader = StreamReader::try_new(file, None)
+            .map_err(|error| format!("Arrow記録ファイルを読み込めませんでした: {error}"))?;
+        read_ipc_batches_tolerant(reader)
+    } else {
+        return Err(format!("未対応の記録ファイル形式です: .{ext}"));
+    };
+
+    let mut samples = Vec::new();
+    for batch in &batches {
+        extract_samples_from_batch(batch, &mut samples)?;
+    }
+    Ok(samples)
+}
+
+// 1つの RecordBatch から7列を取り出して RecordedHeartRateSample へ変換する。
+// BPM=0 の無効行は再生対象から除外する。
+fn extract_samples_from_batch(
+    batch: &RecordBatch,
+    out: &mut Vec<RecordedHeartRateSample>,
+) -> Result<(), String> {
+    let timestamps = batch
+        .column_by_name("timestamp_ms")
+        .and_then(|col| col.as_primitive_opt::<Int64Type>())
+        .ok_or_else(|| "timestamp_ms 列の読み取りに失敗しました".to_string())?;
+    let device_ids = batch
+        .column_by_name("device_id")
+        .and_then(|col| col.as_string_opt::<i32>())
+        .ok_or_else(|| "device_id 列の読み取りに失敗しました".to_string())?;
+    let bpms = batch
+        .column_by_name("bpm")
+        .and_then(|col| col.as_primitive_opt::<UInt16Type>())
+        .ok_or_else(|| "bpm 列の読み取りに失敗しました".to_string())?;
+    let rr_lists = batch
+        .column_by_name("rr_intervals_ms")
+        .and_then(|col| col.as_list_opt::<i32>())
+        .ok_or_else(|| "rr_intervals_ms 列の読み取りに失敗しました".to_string())?;
+    let energies = batch
+        .column_by_name("energy_expended")
+        .and_then(|col| col.as_primitive_opt::<UInt16Type>());
+    let contacts = batch
+        .column_by_name("sensor_contact_detected")
+        .and_then(|col| col.as_boolean_opt());
+    let batteries = batch
+        .column_by_name("battery_percent")
+        .and_then(|col| col.as_primitive_opt::<UInt8Type>());
+
+    for row in 0..batch.num_rows() {
+        let bpm = bpms.value(row);
+        if bpm == 0 {
+            continue;
+        }
+
+        let rr_array = rr_lists.value(row);
+        let rr_intervals_ms = rr_array
+            .as_primitive_opt::<UInt32Type>()
+            .map(|values| {
+                (0..values.len())
+                    .filter(|&i| !values.is_null(i))
+                    .map(|i| values.value(i))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let energy_expended = energies
+            .filter(|col| !col.is_null(row))
+            .map(|col| col.value(row));
+        let sensor_contact_detected = contacts
+            .filter(|col| !col.is_null(row))
+            .map(|col| col.value(row));
+        let battery_percent = batteries
+            .filter(|col| !col.is_null(row))
+            .map(|col| col.value(row));
+
+        out.push(RecordedHeartRateSample {
+            timestamp_ms: timestamps.value(row),
+            reading: HeartRateReading {
+                device_id: device_ids.value(row).to_string(),
+                bpm,
+                rr_intervals_ms,
+                energy_expended,
+                sensor_contact_detected,
+                battery_percent,
+            },
+        });
+    }
+    Ok(())
+}
+
 // 記録ファイルの保存先ルート(<アプリデータ>/recordings)。
 pub fn recordings_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
@@ -781,5 +917,91 @@ mod tests {
 
         let _ = fs::remove_file(&arrow_path);
         let _ = fs::remove_file(&final_path);
+    }
+
+    // Parquet と途中中断した Arrow の両方から全列を読み戻せること、BPM=0 が除外されることを確認する。
+    #[test]
+    fn reads_recording_data_from_parquet_and_arrow() {
+        let final_path = temp_dir().join(format!("kodou-replay-test-{}.parquet", now_ms()));
+        let mut recorder =
+            HeartRateRecorder::with_path(final_path.clone()).expect("create recorder");
+        recorder.record(1_000, &reading(0, vec![], None)).unwrap();
+        recorder
+            .record(2_000, &reading(72, vec![830, 840], Some(95)))
+            .unwrap();
+        recorder.record(3_000, &reading(75, vec![], None)).unwrap();
+        recorder.close().unwrap();
+
+        let samples = read_recording_data_from_path(&final_path).expect("read parquet");
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0].timestamp_ms, 2_000);
+        assert_eq!(samples[0].reading.bpm, 72);
+        assert_eq!(samples[0].reading.rr_intervals_ms, vec![830, 840]);
+        assert_eq!(samples[0].reading.battery_percent, Some(95));
+        assert_eq!(samples[0].reading.sensor_contact_detected, Some(true));
+        assert_eq!(samples[1].timestamp_ms, 3_000);
+        assert_eq!(samples[1].reading.bpm, 75);
+        assert_eq!(samples[1].reading.battery_percent, None);
+
+        let _ = fs::remove_file(&final_path);
+
+        // .arrow の途中中断ファイルからも読めることを確認する。
+        let arrow_final = temp_dir().join(format!("kodou-replay-arrow-{}.parquet", now_ms()));
+        let arrow_path = arrow_final.with_extension(IN_PROGRESS_EXT);
+        {
+            let mut arrow_recorder =
+                HeartRateRecorder::with_path(arrow_final).expect("create arrow recorder");
+            for i in 0..FLUSH_ROWS {
+                arrow_recorder
+                    .record(
+                        5_000 + i as i64 * 1_000,
+                        &reading(65 + (i % 4) as u16, vec![900], Some(80)),
+                    )
+                    .unwrap();
+            }
+        }
+        let arrow_samples = read_recording_data_from_path(&arrow_path).expect("read arrow");
+        assert_eq!(arrow_samples.len(), FLUSH_ROWS);
+        assert_eq!(arrow_samples[0].timestamp_ms, 5_000);
+        assert_eq!(arrow_samples[0].reading.bpm, 65);
+
+        let _ = fs::remove_file(&arrow_path);
+    }
+
+    // 匿名化済みの実測Parquetフィクスチャを読み込み、集計と全行読み出しが破綻しないことを確認する。
+    #[test]
+    fn reads_real_recording_fixture() {
+        let fixture_path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/2026-12-14_1.parquet");
+        assert!(fixture_path.exists(), "fixture parquet should exist");
+
+        let summary = read_summary(&fixture_path).expect("summary from real fixture");
+        assert_eq!(summary.started_at_ms, 1_797_259_553_118);
+        assert_eq!(summary.ended_at_ms, 1_797_265_434_839);
+        assert_eq!(summary.min_bpm, 65);
+        assert_eq!(summary.max_bpm, 111);
+        assert!((summary.mean_bpm - 81.5435).abs() < 0.01);
+
+        let samples = read_recording_data_from_path(&fixture_path).expect("samples from fixture");
+        assert_eq!(samples.len(), 5_882);
+
+        let has_empty_rr = samples
+            .iter()
+            .any(|sample| sample.reading.rr_intervals_ms.is_empty());
+        let has_non_empty_rr = samples
+            .iter()
+            .any(|sample| !sample.reading.rr_intervals_ms.is_empty());
+        assert!(has_empty_rr && has_non_empty_rr);
+
+        let total_rr_beats: usize = samples
+            .iter()
+            .map(|sample| sample.reading.rr_intervals_ms.len())
+            .sum();
+        assert_eq!(total_rr_beats, 5_163);
+
+        for sample in &samples {
+            assert!(sample.reading.bpm > 0);
+            assert_eq!(sample.reading.device_id, "fixture-device");
+        }
     }
 }

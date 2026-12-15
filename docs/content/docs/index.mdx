@@ -13,7 +13,7 @@ Kodou は、Bluetooth の心拍センサー（HRM）から心拍データを取�
 - [x] 心拍数・RR間隔・バッテリー残量の取得
 - [x] 接続断からの自動再接続（指数バックオフ）
 - [x] VRChat への OSC 送信（既定は VRCOSC 互換アドレス）
-- [x] 送信するパラメータとアドレスを [設定ファイル](/docs/config/config-file) で指定
+- [x] 送信するパラメータとアドレスを [設定ファイル](/config/config-file) で指定
 - [x] 複数の OSC 送信先への同時送信
 - [x] 統計表示（平均・最大・最小 BPM、RMSSD）
 - [x] 心拍データの自動記録（Parquet）と記録状態の表示
@@ -24,12 +24,12 @@ Kodou は、Bluetooth の心拍センサー（HRM）から心拍データを取�
 
 | セクション | 内容 |
 | --- | --- |
-| [設定](/docs/config) | アプリの設定項目と既定値、他ツールとの互換モード |
-| [指標](/docs/metrics) | 心拍数・RR間隔・HRV 各指標の定義と計算方法 |
-| [OSC](/docs/osc) | VRChat へ送信される Avatar Parameter の一覧 |
-| [実装](/docs/implementation) | Bluetooth 取得部の実装方針 |
+| [設定](/config) | アプリの設定項目と既定値、他ツールとの互換モード |
+| [指標](/metrics/hr) | 心拍数・RR間隔・HRV 各指標の定義と計算方法 |
+| [OSC](/osc) | VRChat へ送信される Avatar Parameter の一覧 |
+| [実装](/implementation) | Bluetooth 取得部の実装方針 |
 
-心拍から「落ち着いている / 普通 / ストレス・興奮」をどう分けるかについては、[自律神経状態の判定](/docs/metrics/stress-state) にまとめています。
+心拍から「落ち着いている / 普通 / ストレス・興奮」をどう分けるかについては、[自律神経状態の判定](/metrics/stress-state) にまとめています。
 
 :::warn
 Kodou は医療機器ではありません。取得・表示される値は VRChat での演出を目的としたものであり、健康状態の診断には使えません。

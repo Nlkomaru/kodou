@@ -1,7 +1,7 @@
 name: Preview
 
-# PR ごとに docs (Fumadocs) と Storybook をビルドし、
-# R2 (S3 互換) のコミット単位のパスへ置いて、プレビュー用のリンクを PR にコメントする。
+# PR ごとに docs (TanStack Start + Fumadocs) と Storybook をビルドし、
+# Cloudflare Workers Previews (`cf previews deploy --prebuilt`) へデプロイしてリンクを PR にコメントする。
 # あわせて Rust テストを実行し、結果を GitHub Check とコメントのサマリで確認できるようにする。
 on:
   pull_request:
@@ -20,10 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # GitHub Actions のランナーで EC2 のメタデータ取得を試みて待たされるのを防ぐ。
-  AWS_EC2_METADATA_DISABLED: true
-  # アップロード先バケット(nikomaru-ci)が公開されているドメイン。
-  PREVIEW_BASE_URL: https://ci.nikomaru.dev/kodou
+  CF_SEND_TELEMETRY: "false"
 
 jobs:
   # Rust テストを nextest で実行し、結果を JUnit として GitHub Check に公開しつつ、
@@ -82,15 +79,16 @@ jobs:
           detailed_summary: true
           fail_on_failure: true
 
-  # docs (Fumadocs) と Storybook をビルドして R2 へアップロードする。
+  # docs と Storybook をビルドして Cloudflare Workers Previews へデプロイする。
   assets:
     runs-on: ubuntu-latest
+    outputs:
+      docs_url: ${{ steps.deploy.outputs.docs_url }}
+      storybook_url: ${{ steps.deploy.outputs.storybook_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # プレビューの置き場所はコミット単位。PR ではマージコミットではなく、
-      # PR のブランチ先頭のコミットを使う（PR のコミットハッシュと一致させるため）。
       - name: Set short commit SHA
         id: vars
         run: |
@@ -100,81 +98,42 @@ jobs:
       - name: Setup vp
         uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: "26"
+          node-version-file: docs/.node-version
           cache: true
 
       - name: Build docs
-        # basePath を付けないと、サブパス配信で CSS やリンクの参照先がずれる。
-        env:
-          BASE_PATH: /kodou/${{ steps.vars.outputs.commit_sha }}/docs
         run: pnpm --dir docs build
 
       - name: Build Storybook
-        env:
-          STORYBOOK_BASE_PATH: /kodou/${{ steps.vars.outputs.commit_sha }}/storybook/
         run: pnpm --dir app build-storybook
 
-      - name: Load Preview Secrets
+      - name: Prepare Cloudflare preview outputs
+        run: |
+          node docs/scripts/prepare-docs-cf.mjs
+          node app/scripts/prepare-storybook-cf.mjs --preview
+
+      - name: Load Cloudflare Secrets
         uses: nlkomaru/secret-manager@v2
         with:
           project: "kodou"
-          env: "preview"
-          shared-keys: |
-            NIKO_CI_AWS_ACCESS_KEY_ID
-            NIKO_CI_AWS_SECRET_ACCESS_KEY
-            NIKO_CI_AWS_REGION
-            NIKO_CI_BUCKET_NAME
-            NIKO_CI_S3_URL
+          env: "production"
+          shared-keys: CLOUDFLARE_ACCOUNT_ID
 
-      # rclone の最新リリースを入れる (apt の 1.60 は R2 への転送で NotImplemented が多発する)
-      - uses: AnimMouse/setup-rclone@26ef2133e09fd383329a1d4c1fbe6a71db1976c9 # v1.12.0
-
-      - name: Upload to R2
+      - name: Deploy previews to Cloudflare Workers
+        id: deploy
         env:
-          AWS_ACCESS_KEY_ID: ${{ env.NIKO_CI_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ env.NIKO_CI_AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ""
-          AWS_REGION: ${{ env.NIKO_CI_AWS_REGION }}
-          S3_URL: ${{ env.NIKO_CI_S3_URL }}
-          BUCKET_NAME: ${{ env.NIKO_CI_BUCKET_NAME }}
-          COMMIT_SHORT_SHA: ${{ steps.vars.outputs.commit_sha }}
-          RCLONE_CONFIG_R2_TYPE: s3
-          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
-          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ env.NIKO_CI_AWS_ACCESS_KEY_ID }}
-          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ env.NIKO_CI_AWS_SECRET_ACCESS_KEY }}
-          RCLONE_CONFIG_R2_REGION: ${{ env.NIKO_CI_AWS_REGION }}
-          RCLONE_CONFIG_R2_ENDPOINT: ${{ env.NIKO_CI_S3_URL }}
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('sha-{0}', steps.vars.outputs.commit_sha) }}
         run: |
-          # docs と Storybook は依存しないので並列で送る。
-          rclone copy ./docs/out "r2:${BUCKET_NAME}/kodou/${COMMIT_SHORT_SHA}/docs" \
-            --transfers=32 --checkers=32 --stats=5s --stats-one-line -v &
-          rclone copy ./app/storybook-static "r2:${BUCKET_NAME}/kodou/${COMMIT_SHORT_SHA}/storybook" \
-            --transfers=32 --checkers=32 --stats=5s --stats-one-line -v &
-          wait
+          docs_json="$(pnpm --dir docs exec cf previews deploy "$PREVIEW_NAME" --prebuilt)"
+          printf '%s\n' "$docs_json"
+          docs_url="$(printf '%s' "$docs_json" | jq -r '.preview_urls[0] // .deployment_urls[0] // ""')"
 
-          # 公開ドメインはディレクトリURLから index.html を自動で解決しない。
-          # docs のリンクは末尾スラッシュ(/docs/config/)なので、各 index.html を
-          # 「末尾スラッシュのキー」としても置き、リンク先が404にならないようにする。
-          find ./docs/out -name index.html | while read -r file; do
-            relative="${file#./docs/out/}"
-            aws s3api put-object \
-              --bucket "${BUCKET_NAME}" \
-              --key "kodou/${COMMIT_SHORT_SHA}/docs/${relative%index.html}" \
-              --body "$file" \
-              --content-type "text/html" \
-              --endpoint-url "${S3_URL}" > /dev/null
-          done
+          sb_json="$(pnpm --dir app exec cf previews deploy "$PREVIEW_NAME" --prebuilt)"
+          printf '%s\n' "$sb_json"
+          storybook_url="$(printf '%s' "$sb_json" | jq -r '.preview_urls[0] // .deployment_urls[0] // ""')"
 
-          # Storybook はトップページだけ同じ扱いにする(以降の遷移はクエリ文字列で完結する)。
-          aws s3api put-object \
-            --bucket "${BUCKET_NAME}" \
-            --key "kodou/${COMMIT_SHORT_SHA}/storybook/" \
-            --body ./app/storybook-static/index.html \
-            --content-type "text/html" \
-            --endpoint-url "${S3_URL}" > /dev/null
-
-          echo "R2 upload completed"
+          echo "docs_url=$docs_url" >> "$GITHUB_OUTPUT"
+          echo "storybook_url=$storybook_url" >> "$GITHUB_OUTPUT"
 
   # プレビューのリンクと Rust テストのサマリを1つのコメントにまとめて PR に投稿する。
   # テストが落ちて rust-test が赤くなってもコメントは出したいので always() で必ず実行する。
@@ -196,13 +155,23 @@ jobs:
           # git から推測できず失敗するので、GH_REPO で対象リポジトリを明示する。
           GH_REPO: ${{ github.repository }}
           COMMIT_SHORT_SHA: ${{ steps.vars.outputs.commit_sha }}
+          DOCS_URL: ${{ needs.assets.outputs.docs_url }}
+          STORYBOOK_URL: ${{ needs.assets.outputs.storybook_url }}
           # rust-test の件数。ジョブがスキップ等で値を持たない場合に備えて既定値を入れる。
           TEST_TOTAL: ${{ needs.rust-test.outputs.total || '—' }}
           TEST_PASSED: ${{ needs.rust-test.outputs.passed || '0' }}
           TEST_SKIPPED: ${{ needs.rust-test.outputs.skipped || '0' }}
           TEST_FAILED: ${{ needs.rust-test.outputs.failed || '0' }}
         run: |
-          PREVIEW_URL="${PREVIEW_BASE_URL}/${COMMIT_SHORT_SHA}"
+          docs_cell="未生成 / デプロイ失敗"
+          if [ -n "$DOCS_URL" ]; then
+            docs_cell="[Preview](${DOCS_URL})"
+          fi
+
+          storybook_cell="未生成 / デプロイ失敗"
+          if [ -n "$STORYBOOK_URL" ]; then
+            storybook_cell="[Preview](${STORYBOOK_URL})"
+          fi
 
           cat << EOF > comment.md
           ## 🚀 Preview of ${{ github.event.repository.name }}
@@ -211,8 +180,8 @@ jobs:
 
           | Resource | Link |
           |----------|------|
-          | 📖 Documentation | [Preview](${PREVIEW_URL}/docs/) |
-          | 📕 Storybook | [Preview](${PREVIEW_URL}/storybook/) |
+          | 📖 Documentation | ${docs_cell} |
+          | 📕 Storybook | ${storybook_cell} |
 
           ### 🧪 Rust Test Summary
           詳細は PR のチェック「Rust Test Results」から確認できます。
