@@ -15,8 +15,7 @@
 - BLE 接続や OSC 送信など失敗しやすい処理は、指数バックオフで再接続するなど耐障害性を持たせてください。
 
 ## スタイリング
-- Tailwind CSS v4 のユーティリティを優先し、カラートークン（`bg-background` / `text-foreground` など）を使用してください。
-- `cva`（class-variance-authority）でバリアントを管理し、shadcn の記法に合わせてください。
+- Panda CSS（`@styled-system/css` / `@styled-system/recipes`）と `app/src/theme/` のトークン・レシピを使用してください。
 
 ## Test
 - テストは主要な分岐点をカバーする程度に留め、過度な網羅は避けてください。

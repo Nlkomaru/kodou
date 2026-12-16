@@ -14,5 +14,5 @@ Kodou は既定で `/avatar/parameters/VRCOSC/Heartrate/...` へ送信するた�
 
 :::warn
 Kodou はべこのみせ様の公式サポート対象ではありません。
-互換モードで動作しない場合は、べこのみせ様ではなく [Kodou のリポジトリ](https://github.com/Nikomaru0102/kodou) へご報告ください。
+互換モードで動作しない場合は、べこのみせ様ではなく [Kodou のリポジトリ](https://github.com/Nlkomaru/kodou) へご報告ください。
 :::
