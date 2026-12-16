@@ -20,7 +20,7 @@ Bluetooth LE 心拍デバイスから心拍データを受信し、OSC 経由で
 ### ドキュメントサイト (`docs/`)
 
 - **TanStack Start + Vite+ + Fumadocs** — ドキュメントサイト（`kodou.vrc.nikomaru.dev` で公開）
-- **Cloudflare Workers (Static Assets)** — ドキュメントのデプロイ先
+- **GitHub Pages** — ドキュメントの本番デプロイ先（PR プレビューは Cloudflare Workers）
 
 ### インフラ・CI
 

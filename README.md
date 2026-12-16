@@ -17,7 +17,7 @@ Tauri + React で作られたネイティブクライアントが心拍データ
 ## ダウンロード
 
 最新のビルドは [Releases](https://github.com/Nlkomaru/kodou/releases/latest) から取得できます。
-macOS (Universal) / Windows / Linux 向けのバイナリを配布しています。
+macOS (Apple Silicon) / Windows / Linux 向けのバイナリを配布しています。
 
 正式サポートは、Windows 11のみです。
 
@@ -54,7 +54,7 @@ pnpm run docs
 ### 必要環境
 
 - Node.js 24+
-- pnpm 10.26.1+
+- pnpm 12.18.0+
 - Rust（Tauri ビルド用）
 - macOS / Windows / Linux の各プラットフォーム向け依存ライブラリ
   （詳細は [Tauri Prerequisites](https://v2.tauri.app/start/prerequisites/) を参照）
@@ -62,8 +62,8 @@ pnpm run docs
 ## 技術スタック
 
 - **デスクトップ:** Tauri 2 / Rust
-- **フロントエンド:** React 19 / Vite / TypeScript / Tailwind CSS
+- **フロントエンド:** React 19 / Vite / TypeScript / Panda CSS
 - **状態管理:** Jotai
-- **UI:** shadcn / Radix UI / lucide-react
-- **ドキュメント:** Fumadocs / Next.js
+- **UI:** Radix UI / lucide-react
+- **ドキュメント:** Fumadocs / TanStack Start / Vite+
 - **コンポーネントカタログ:** Storybook 10
