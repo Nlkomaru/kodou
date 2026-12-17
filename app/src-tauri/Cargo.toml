@@ -34,7 +34,7 @@ arrow-array = "54"
 arrow-schema = "54"
 # 記録中は追記耐性のあるArrow IPC stream形式で書き、正常終了時にParquetへ変換する。
 # stream形式はfooterを末尾に持たないため、クラッシュで切れても完全なバッチは読み戻せる。
-arrow-ipc = "54"
+arrow-ipc = "60"
 parquet = { version = "54", default-features = false, features = ["arrow", "snap"] }
 # OSC送信先などユーザーが編集する設定をHOCON形式で読み込む。
 hocon-parser = { version = "1", features = ["serde"] }
