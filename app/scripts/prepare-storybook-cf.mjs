@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const isPreview = process.argv.includes("--preview");
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outputDir = path.join(appDir, ".cloudflare/output/v0");
+const outputDir = path.join(appDir, ".cloudflare/output/v1");
 const workerDir = path.join(outputDir, "workers/default");
 
 fs.rmSync(path.join(appDir, ".cloudflare/output"), { recursive: true, force: true });

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outputDir = path.join(docsDir, ".cloudflare/output/v0");
+const outputDir = path.join(docsDir, ".cloudflare/output/v1");
 const workerDir = path.join(outputDir, "workers/default");
 const assetsDir = path.join(workerDir, "assets");
 

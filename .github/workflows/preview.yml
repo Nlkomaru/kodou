@@ -124,11 +124,11 @@ jobs:
         env:
           PREVIEW_NAME: ${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('sha-{0}', steps.vars.outputs.commit_sha) }}
         run: |
-          docs_json="$(pnpm --dir docs exec cf previews deploy "$PREVIEW_NAME" --prebuilt)"
+          docs_json="$(pnpm --dir docs exec cf previews deploy --preview-name "$PREVIEW_NAME" --prebuilt)"
           printf '%s\n' "$docs_json"
           docs_url="$(printf '%s' "$docs_json" | jq -r '.preview_urls[0] // .deployment_urls[0] // ""')"
 
-          sb_json="$(pnpm --dir app exec cf previews deploy "$PREVIEW_NAME" --prebuilt)"
+          sb_json="$(pnpm --dir app exec cf previews deploy --preview-name "$PREVIEW_NAME" --prebuilt)"
           printf '%s\n' "$sb_json"
           storybook_url="$(printf '%s' "$sb_json" | jq -r '.preview_urls[0] // .deployment_urls[0] // ""')"
 
