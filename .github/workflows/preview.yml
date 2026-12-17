@@ -34,7 +34,7 @@ jobs:
       failed: ${{ steps.report.outputs.failed }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # rust-lint.yml / tauri-release.yml と同じバージョンに揃え、CI 全体でツールチェーンを統一する。
       - name: Setup Rust
@@ -87,7 +87,7 @@ jobs:
       storybook_url: ${{ steps.deploy.outputs.storybook_url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set short commit SHA
         id: vars
