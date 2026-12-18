@@ -20,7 +20,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 btleplug = "0.11"
 futures = "0.3"
-rosc = "0.10"
+rosc = "0.11"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 # アプリ再起動（更新適用後）に使う。
