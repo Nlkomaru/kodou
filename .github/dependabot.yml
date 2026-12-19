@@ -33,3 +33,7 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      - dependency-name: "dtolnay/rust-toolchain"
+        versions:
+          - ">=1.101.0"
