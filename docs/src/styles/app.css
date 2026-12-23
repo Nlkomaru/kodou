@@ -2,6 +2,11 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
+/* mermaid 13 で InitializeConfig.themeCSS が削除されたため、CSS 側で図を中央寄せする */
+.mermaid-content > svg {
+    margin: 1.5rem auto 0;
+}
+
 /* fumadocs-ui の色を chlorophyll の colorPalette (既定は mori) に合わせる (トークンは tokens.css で定義される) */
 /* ダークモードは提供しない (ライトテーマ固定) */
 :root {
