@@ -96,7 +96,7 @@ jobs:
           echo "commit_sha=${sha:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Setup vp
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           node-version-file: docs/.node-version
           cache: true
